@@ -24,6 +24,15 @@ pyside6-essentials==6.12.1 \
     --hash=sha256:5a7896a4778b44305181a25770edd324d6177ca89a984ec8d2327285b8e2cbcd \
     --hash=sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2 \
     --hash=sha256:b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea
+    # via
+    #   vulpetex (pyproject.toml)
+    #   pyside6-pdf
+pyside6-pdf==6.12.1.140 \
+    --hash=sha256:14f3b9a39dcc99a46915eb49d145d134b056700031604c52af67e1a0f0a7ff37 \
+    --hash=sha256:5a209b55a32887f79d32b1144554f1331df9cf7edc3fe969da47ccaf253e2278 \
+    --hash=sha256:b0950f50c5a92d58e101f48cdd2bc88de067e943e3c9a4104c9f185571432884 \
+    --hash=sha256:e20fb5f050e7e9d18cbbf5bbd067d18d161085f84866d9103b911e08ca45296d \
+    --hash=sha256:e52e2bdac52639e09ad5067ef7b1e91f3a1dc992107658e1f500ff2b35bd4f75
     # via vulpetex (pyproject.toml)
 pytest==9.2.0 \
     --hash=sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588 \
