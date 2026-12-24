@@ -12,11 +12,12 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
 
 from vulpetex.errors import DocumentError
 from vulpetex.synctex import Box
 from vulpetex.ui import pdfview
+from vulpetex.ui.pdfpane import PdfPane
 from vulpetex.ui.pdfview import PdfView
 
 PAGES = ["alpha beta gamma\nsecond line", "middle page", "last page beta"]
@@ -287,3 +288,23 @@ def test_synctex_boxes_are_scrolled_into_view(view: PdfView, pdf: Path) -> None:
     view._clear_boxes()
     view.show_boxes([Box(30, 0, 0, 1, 1)])
     assert not view._boxes
+
+
+def test_a_new_pdf_does_not_take_the_keyboard(
+    qapp: object, pdf: Path, wait: Callable[..., None]
+) -> None:
+    window = QWidget()
+    layout = QVBoxLayout(window)
+    field, pane = QLineEdit(), PdfPane()
+    layout.addWidget(field)
+    layout.addWidget(pane)
+    window.show()
+    window.activateWindow()
+    field.setFocus()
+    wait(field.hasFocus)
+    pane.show_message("Compile the document")
+    pane.show_pdf(pdf)
+    assert field.hasFocus()
+    pane.show_message("Compile the document")
+    assert field.hasFocus()
+    window.close()

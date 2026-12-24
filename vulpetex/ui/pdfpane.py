@@ -108,7 +108,8 @@ class PdfPane(QWidget):
     def show_message(self, text: str) -> None:
         """Show ``text`` in place of the PDF."""
         self.view.close_document()
-        self.close_search()
+        self._search_bar.hide()
+        self.field.clear()
         self.message.setText(text)
         self._bar.setEnabled(False)
         self.stack.setCurrentWidget(self.message)
