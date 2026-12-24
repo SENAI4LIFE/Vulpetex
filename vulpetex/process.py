@@ -6,6 +6,11 @@ their whole process tree dies when a compilation is cancelled.
 
 A packaged program carries its own libraries and announces them to child processes. The child
 environment removes that, or TeX would load libraries meant for Vulpetex.
+
+TeX programs start others by name, such as the converter of EPS figures. Windows looks for them in
+the current folder first, which is the folder of the document, and a relative entry of ``PATH``
+does the same anywhere. The child environment turns both off, because a downloaded project could
+bring a program with one of those names.
 """
 
 from __future__ import annotations
@@ -25,15 +30,20 @@ WINDOWS = sys.platform == "win32"
 def child_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return the environment for an external program, with ``extra`` applied on top."""
     environment = dict(os.environ)
+    bundle = getattr(sys, "_MEIPASS", None)
+    environment["PATH"] = os.pathsep.join(
+        folder
+        for folder in environment.get("PATH", "").split(os.pathsep)
+        if os.path.isabs(folder.strip('"')) and folder != bundle
+    )
+    if WINDOWS:
+        environment["NoDefaultCurrentDirectoryInExePath"] = "1"
     if getattr(sys, "frozen", False):
         for name in ("LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):
             environment.pop(name, None)
         original = environment.pop("LD_LIBRARY_PATH_ORIG", None)
         if original:
             environment["LD_LIBRARY_PATH"] = original
-        folders = environment.get("PATH", "").split(os.pathsep)
-        bundle = getattr(sys, "_MEIPASS", None)
-        environment["PATH"] = os.pathsep.join(folder for folder in folders if folder != bundle)
     environment.update(extra or {})
     return environment
 

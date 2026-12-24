@@ -56,6 +56,19 @@ def test_killing_also_ends_the_children(tmp_path: Path) -> None:
     assert not mark.exists()
 
 
+def test_programs_of_the_document_folder_are_not_started_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name = "convert-figure"
+    (tmp_path / f"{name}.bat").write_text("echo x > hacked.txt\n")
+    (tmp_path / name).write_text("#!/bin/sh\necho x > hacked.txt\n")
+    (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", os.environ["PATH"]]))
+    code, _ = run(f"import os; os._exit(os.system('{name}') != 0)", tmp_path)
+    assert code == 1
+    assert not (tmp_path / "hacked.txt").exists()
+
+
 def test_a_program_that_does_not_exist_raises(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         Process([tmp_path / "nothing"], tmp_path)

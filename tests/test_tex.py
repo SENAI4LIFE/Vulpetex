@@ -6,6 +6,7 @@ installation of TeX Live or MiKTeX has.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections import defaultdict
@@ -26,6 +27,8 @@ from vulpetex.toolchain import Toolchain, detect
 from vulpetex.vocabulary import CLASSES, COMMANDS, ENVIRONMENTS, PACKAGES, PROVIDERS
 
 pytestmark = pytest.mark.tex
+
+FIGURE = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 9 9\n0 0 moveto 9 9 lineto stroke\n%%EOF\n"
 
 
 @pytest.fixture(scope="module")
@@ -188,6 +191,21 @@ def test_a_document_cannot_run_programs(tools: Toolchain, folder: Path) -> None:
     assert not list(folder.rglob("hacked.txt"))
     compile_text(tools, folder, source, trusted=True)
     assert list(folder.rglob("hacked.txt"))
+
+
+def test_a_project_cannot_replace_a_program(
+    tools: Toolchain, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pdfLaTeX starts the program that converts this figure by its name."""
+    for name in ("repstopdf", "epstopdf", "miktex-epstopdf", "kpsewhich", "gs", "mgs"):
+        (folder / f"{name}.bat").write_text("echo x > hacked.txt\n")
+        (folder / name).write_text("#!/bin/sh\necho x > hacked.txt\n")
+        (folder / name).chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", os.environ["PATH"]]))
+    (folder / "figure.eps").write_text(FIGURE)
+    source = document("\\includegraphics{figure.eps}", "\\usepackage{graphicx}")
+    compile_text(tools, folder, source)
+    assert not list(folder.rglob("hacked.txt"))
 
 
 LOCAL = {
