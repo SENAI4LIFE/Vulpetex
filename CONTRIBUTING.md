@@ -58,7 +58,7 @@ The docstring of each module states its rules. Read it before changing the modul
   `ui/desktop.py`. Both restore the library path that a packaged program changes.
 - Only `installer.py` downloads, after the user asked for it, and it verifies the checksum of a
   file before using it. LaTeX packages come through the package manager of the distribution, which
-  receives no name from a document that `packages.is_support_file` refuses.
+  receives from a document only the plain names that `packages.py` accepts.
 - File names must work on Windows and Linux: compare paths with `index.normalized`, and test
   names with spaces and accents.
 - No shortcut uses Ctrl+Alt, because Windows reads it as AltGr, which types characters such as
