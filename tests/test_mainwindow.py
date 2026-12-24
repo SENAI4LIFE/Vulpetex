@@ -398,6 +398,19 @@ def test_a_file_that_is_renamed_keeps_its_extension(
     assert (project / "text.v2" / "2. Results.tex").is_file()
 
 
+def test_names_with_an_ampersand_are_shown(
+    start: Callable[[], MainWindow], project: Path, answer: Answers
+) -> None:
+    folder = project.rename(project.with_name("R&D"))
+    window = start()
+    window.open_path(folder)
+    answer(name="a&b")
+    window.files.create(folder, False)
+    assert window.area.tabs.tabText(1) == "a&&b.tex"
+    window._fill_recent()
+    assert window.recent.actions()[0].text() == "R&&D"
+
+
 def test_one_click_opens_only_texts(
     window: MainWindow, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

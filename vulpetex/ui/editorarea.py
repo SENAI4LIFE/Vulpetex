@@ -30,7 +30,7 @@ from ..textfile import TextFormat, read_text, write_text
 from .editor import CodeEditor
 from .findbar import FindBar
 from .highlighter import characters
-from .widgets import button, confirm, label, show_error
+from .widgets import button, confirm, label, show_error, shown_name
 from .workspace import Workspace
 
 RECOVERY_INTERVAL_MS = 5000
@@ -158,7 +158,7 @@ class EditorArea(QWidget):
         editor.context = lambda: self._context(editor)
         page = _Page(editor)
         self._connect(editor)
-        index = self.tabs.addTab(page, path.name)
+        index = self.tabs.addTab(page, shown_name(path.name))
         self.tabs.setTabToolTip(index, str(path))
         close = button("x", tr("Close"), lambda: self.close_tab(self.tabs.indexOf(page)))
         close.setObjectName("close")
@@ -206,7 +206,7 @@ class EditorArea(QWidget):
     def _name_tab(self, editor: CodeEditor) -> None:
         index = self.tabs.indexOf(editor.parentWidget())
         mark = " •" if editor.document().isModified() else ""
-        self.tabs.setTabText(index, editor.path.name + mark)
+        self.tabs.setTabText(index, shown_name(editor.path.name) + mark)
 
     def _tab_changed(self) -> None:
         self.find_bar.attach(self.current())
@@ -254,6 +254,7 @@ class EditorArea(QWidget):
         box = QMessageBox(self.window())
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle(tr("Unsaved changes"))
+        box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(tr("Save the changes made to {names}?", names=names))
         save = box.addButton(tr("Save"), QMessageBox.ButtonRole.AcceptRole)
         discard = box.addButton(tr("Do not save"), QMessageBox.ButtonRole.DestructiveRole)

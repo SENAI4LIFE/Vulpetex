@@ -58,7 +58,7 @@ from .references import ReferencesPanel
 from .searchpanel import SearchPanel
 from .startpage import StartPage
 from .symbolpanel import SymbolsPanel
-from .widgets import button, confirm, refresh_icons, show_error, spacer
+from .widgets import button, confirm, refresh_icons, show_error, shown_name, spacer
 from .workspace import Workspace
 
 MESSAGE_MS = 6000
@@ -915,7 +915,7 @@ class MainWindow(QMainWindow):
     def _fill_recent(self) -> None:
         self.recent.clear()
         for entry in self.workspace.library.search()[:12]:
-            action = self.recent.addAction(entry.name)
+            action = self.recent.addAction(shown_name(entry.name))
             action.setToolTip(entry.path)
             action.triggered.connect(lambda _checked=False, f=entry.folder: self.open_path(f))
         if self.recent.isEmpty():

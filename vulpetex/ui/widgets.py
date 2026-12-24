@@ -132,6 +132,11 @@ def refresh_icons(root: QWidget) -> None:
             item.setIcon(theme.icon(name))
 
 
+def shown_name(text: str) -> str:
+    """Return ``text`` for a menu, tab or button, where ``&`` marks the letter of a shortcut."""
+    return text.replace("&", "&&")
+
+
 def label(text: str = "", kind: str = "", *, wraps: bool = False) -> QLabel:
     """Return a label that never reads its text as HTML; ``kind`` selects the style."""
     result = QLabel(text)
