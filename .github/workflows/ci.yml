@@ -89,13 +89,13 @@ jobs:
       - name: Install MiKTeX
         run: |
           curl --fail --location --silent --show-error --retry 3 --output setup.zip "$SETUP"
-          unzip -q setup.zip -d "$RUNNER_TEMP/setup"
+          python -m zipfile -e setup.zip "$RUNNER_TEMP/setup"
           for task in download install; do
             "$RUNNER_TEMP/setup/miktexsetup_standalone" --quiet --shared=no --package-set=basic \
               "--local-package-repository=$RUNNER_TEMP\repository" "$task"
           done
           programs="$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64"
-          "$programs/initexmf" "--set-config-value=[MPM]AutoInstall=t"
+          "$programs/initexmf" --enable-installer "--set-config-value=[MPM]AutoInstall=t"
           "$programs/mpm" --update-db
           "$programs/mpm" --install=latexmk --install=biber-windows-x64
           ls "$programs" | grep --ignore-case "latex\|biber\|bibtex\|makeindex"
