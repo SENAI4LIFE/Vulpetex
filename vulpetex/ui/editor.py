@@ -1047,12 +1047,16 @@ class CodeEditor(QPlainTextEdit):
         return actions
 
     def canInsertFromMimeData(self, source: QMimeData) -> bool:
-        return source.hasImage() or bool(_images(source)) or super().canInsertFromMimeData(source)
+        """Leave the files that are not images to the window, which opens them."""
+        if files := _local_files(source):
+            return bool(_images(files))
+        return source.hasImage() or super().canInsertFromMimeData(source)
 
     def insertFromMimeData(self, source: QMimeData) -> None:
         """Paste text as it is; images go to the window, which copies them to the project."""
-        if images := _images(source):
-            self.images_received.emit(images)
+        if files := _local_files(source):
+            if images := _images(files):
+                self.images_received.emit(images)
         elif source.hasImage() and not source.hasText():
             image = source.imageData()
             if isinstance(image, QImage) and not image.isNull():
@@ -1061,10 +1065,13 @@ class CodeEditor(QPlainTextEdit):
             super().insertFromMimeData(source)
 
 
-def _images(source: QMimeData) -> list[Path]:
-    """Return the image files among what was dropped or pasted."""
-    paths = [Path(url.toLocalFile()) for url in source.urls() if url.isLocalFile()]
-    return [path for path in paths if path.suffix.lower() in IMAGE_SUFFIXES]
+def _local_files(source: QMimeData) -> list[Path]:
+    """Return the files of this computer that were dropped or pasted."""
+    return [Path(url.toLocalFile()) for url in source.urls() if url.isLocalFile()]
+
+
+def _images(files: list[Path]) -> list[Path]:
+    return [path for path in files if path.suffix.lower() in IMAGE_SUFFIXES]
 
 
 def _blocks(first: QTextBlock, last: QTextBlock) -> list[QTextBlock]:

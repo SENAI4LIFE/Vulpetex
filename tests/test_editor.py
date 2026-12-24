@@ -291,6 +291,24 @@ def test_dropped_images_are_handed_over(make: Make, tmp_path: Path) -> None:
     assert editor.source() == ""
 
 
+def test_files_that_are_not_images_are_left_to_the_window(make: Make, tmp_path: Path) -> None:
+    editor = make("")
+    received = []
+    editor.images_received.connect(received.append)
+    data = QMimeData()
+    data.setUrls([QUrl.fromLocalFile(str(tmp_path / "main.tex"))])
+    data.setText(data.urls()[0].toString())
+    assert not editor.canInsertFromMimeData(data)
+    editor.insertFromMimeData(data)
+    assert editor.source() == ""
+    data = QMimeData()
+    data.setUrls([QUrl("https://a.org/x")])
+    data.setText("https://a.org/x")
+    editor.insertFromMimeData(data)
+    assert editor.source() == "https://a.org/x"
+    assert received == []
+
+
 def test_painting_works_in_both_themes(make: Make, qapp: object) -> None:
     from vulpetex.ui import theme
 
