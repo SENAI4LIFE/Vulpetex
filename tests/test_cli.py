@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -56,6 +57,18 @@ def test_a_build_with_errors_fails(document: Path, capsys: pytest.CaptureFixture
     document.write_text("\\documentclass{article}\n\\begin{document}\n\\oops\n")
     assert cli.main(["--build", str(document)]) == 1
     assert "main.tex:3: error: " in capsys.readouterr().out
+
+
+def test_the_output_may_not_have_every_character(
+    document: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows writes to a file or to another program with an old code page."""
+    folder = document.parent.rename(document.parent.with_name("tese → versão"))
+    written = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(written, encoding="cp1252"))
+    assert cli.main(["--build", str(folder)]) == 0
+    sys.stdout.flush()
+    assert "tese \\u2192 versão".encode("cp1252") in written.getvalue()
 
 
 def test_lualatex_runs_only_on_request(

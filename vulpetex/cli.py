@@ -11,6 +11,7 @@ work on a computer without a display.
 from __future__ import annotations
 
 import argparse
+import io
 import locale
 import sys
 from collections.abc import Sequence
@@ -53,6 +54,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _accept_any_character() -> None:
+    """Let the output have names and messages that the code page of Windows cannot write.
+
+    It applies when the output goes to a file or to another program. A packaged program without a
+    console has no output at all.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def _say(text: str) -> None:
     print(text.rstrip("\n"), file=sys.stderr)
 
@@ -92,6 +104,7 @@ def build(path: Path, *, trusted: bool = False) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    _accept_any_character()
     path = Path(args.path) if args.path else None
     try:
         if args.build or args.install_tex:
