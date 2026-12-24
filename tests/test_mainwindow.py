@@ -38,6 +38,7 @@ from vulpetex.ui import (
     workspace,
 )
 from vulpetex.ui.mainwindow import MainWindow
+from vulpetex.ui.startpage import in_two_lines
 from vulpetex.ui.widgets import confirm
 from vulpetex.ui.workspace import Workspace
 
@@ -787,3 +788,13 @@ def test_every_action_has_a_unique_shortcut(window: MainWindow) -> None:
             text = keys.toString()
             assert text not in seen, f"{text}: {seen[text]} and {action.text()}"
             seen[text] = action.text()
+
+
+def test_long_names_of_templates_take_two_lines(window: MainWindow) -> None:
+    metrics = window.fontMetrics()
+    width = metrics.horizontalAdvance("Trabalho acadêmico")
+    assert in_two_lines("Artigo", metrics, width) == "Artigo"
+    assert in_two_lines("Trabalho acadêmico (ABNT)", metrics, width) == "Trabalho acadêmico\n(ABNT)"
+    first, second = in_two_lines("Trabalho acadêmico " + "muito " * 9, metrics, width).split("\n")
+    assert first == "Trabalho acadêmico"
+    assert second.endswith("…")

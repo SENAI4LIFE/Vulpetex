@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtGui import QFontMetrics, QResizeEvent
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -26,7 +26,15 @@ from ..i18n import tr
 from ..library import Library, LibraryEntry, clean_tags
 from ..templates import Template, available
 from . import theme
-from .widgets import DIMMED, SUBTITLE, ComboBox, TwoLineDelegate, label, search_field
+from .widgets import (
+    DIMMED,
+    SUBTITLE,
+    ComboBox,
+    TwoLineDelegate,
+    label,
+    search_field,
+    shown_name,
+)
 
 TEMPLATE_ICONS = {
     "article": "newspaper",
@@ -39,7 +47,25 @@ TEMPLATE_ICONS = {
     "blank": "file",
 }
 CARD = QSize(150, 104)
+CARD_MARGIN = 9
 _FOLDER = Qt.ItemDataRole.UserRole
+
+
+def in_two_lines(text: str, metrics: QFontMetrics, width: int) -> str:
+    """Return ``text`` broken at a space, and cut in the second line, to fit in ``width``."""
+
+    def fits(line: str) -> bool:
+        return metrics.horizontalAdvance(line) <= width
+
+    words = text.split()
+    count = len(words)
+    while count > 1 and not fits(" ".join(words[:count])):
+        count -= 1
+    lines = (" ".join(words[:count]), " ".join(words[count:]))
+    elide = Qt.TextElideMode.ElideRight
+    return "\n".join(
+        line if fits(line) else metrics.elidedText(line, elide, width) for line in lines if line
+    )
 
 
 def describe_age(moment: float) -> str:
@@ -174,10 +200,11 @@ class StartPage(QWidget):
         card.setProperty("icon_name", "")
         card.setIcon(theme.icon(name, theme.current().accent))
         card.setIconSize(QSize(30, 30))
-        card.setText(template.name)
         card.setToolTip(template.description)
         card.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         card.setFixedSize(CARD)
+        width = CARD.width() - 2 * CARD_MARGIN
+        card.setText(shown_name(in_two_lines(template.name, card.fontMetrics(), width)))
         card.clicked.connect(lambda _checked=False: self.create_requested.emit(template))
         return card
 
