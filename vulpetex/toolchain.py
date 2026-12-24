@@ -53,17 +53,27 @@ def _newest(pattern_root: Path, pattern: str) -> list[Path]:
         return []
 
 
+def personal_folder() -> Path:
+    """Return where the distribution of one user is: MiKTeX on Windows, TinyTeX elsewhere."""
+    if WINDOWS:
+        return Path(os.environ.get("LOCALAPPDATA", _drive())) / "Programs" / "MiKTeX"
+    return Path.home() / ".TinyTeX"
+
+
+def _drive() -> Path:
+    return Path(os.environ.get("SYSTEMDRIVE", "C:") + "\\")
+
+
 def _known_folders() -> list[Path]:
     if WINDOWS:
-        drive = Path(os.environ.get("SYSTEMDRIVE", "C:") + "\\")
-        local = Path(os.environ.get("LOCALAPPDATA", drive))
+        drive = _drive()
         roaming = Path(os.environ.get("APPDATA", drive))
         programs = Path(os.environ.get("PROGRAMFILES", drive / "Program Files"))
         return [
             *_newest(drive / "texlive", "20[0-9][0-9]/bin/windows"),
             *_newest(drive / "texlive", "20[0-9][0-9]/bin/win32"),
-            local / "Programs" / "MiKTeX" / "miktex" / "bin" / "x64",
-            programs / "MiKTeX" / "miktex" / "bin" / "x64",
+            *program_folders(personal_folder()),
+            *program_folders(programs / "MiKTeX"),
             roaming / "TinyTeX" / "bin" / "windows",
         ]
     home = Path.home()
@@ -71,12 +81,18 @@ def _known_folders() -> list[Path]:
         *_newest(Path("/usr/local/texlive"), "20[0-9][0-9]/bin/*"),
         *_newest(Path("/opt/texlive"), "20[0-9][0-9]/bin/*"),
         *_newest(home / "texlive", "20[0-9][0-9]/bin/*"),
-        *_newest(home / ".TinyTeX", "bin/*"),
+        *program_folders(personal_folder()),
         home / "bin",
         home / ".local" / "bin",
         Path("/usr/local/bin"),
         Path("/usr/bin"),
     ]
+
+
+def program_folders(folder: Path) -> list[Path]:
+    """Return where the programs may be when ``folder`` is a distribution or one of its parts."""
+    patterns = ("bin/*", "20[0-9][0-9]/bin/*", "miktex/bin/*", "texmfs/install/miktex/bin/*")
+    return [folder, *(found for pattern in patterns for found in _newest(folder, pattern))]
 
 
 def find_program(name: str, folders: list[Path]) -> Path | None:
@@ -90,7 +106,7 @@ def find_program(name: str, folders: list[Path]) -> Path | None:
 
 def detect(preferred: str = "") -> Toolchain:
     """Find the programs, looking in the ``preferred`` folder first; may take a few seconds."""
-    folders = [Path(preferred)] if preferred and Path(preferred).is_absolute() else []
+    folders = program_folders(Path(preferred)) if Path(preferred).is_absolute() else []
     folders += [*_path_folders(), *_known_folders()]
     found = {name: find_program(name, folders) for name in PROGRAMS}
     programs = {name: path for name, path in found.items() if path is not None}

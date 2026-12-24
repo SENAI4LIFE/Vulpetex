@@ -91,6 +91,17 @@ def test_a_packaged_program_restores_the_environment(
     assert process.child_environment()["PATH"] == folder
 
 
+def test_a_program_finds_the_others_of_its_distribution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    system, tex = str(tmp_path / "system"), str(tmp_path / "tex")
+    monkeypatch.setenv("PATH", system)
+    program = os.path.join(tex, "pdflatex")
+    assert process.child_environment(None, program)["PATH"] == os.pathsep.join([tex, system])
+    monkeypatch.setenv("PATH", os.pathsep.join([system, tex]))
+    assert process.child_environment(None, program)["PATH"] == os.pathsep.join([system, tex])
+
+
 def test_a_runner_that_was_cancelled_starts_nothing_else(tmp_path: Path) -> None:
     started = []
 
@@ -126,6 +137,19 @@ def test_the_chosen_folder_wins_over_the_path(
     assert found.programs["bibtex"].parent == tmp_path / "system"
     assert "TeX Live 2026" in found.name
     assert not found.is_miktex
+
+
+@pytest.mark.parametrize(
+    "inside", ["bin/windows", "2026/bin/x86_64-linux", "miktex/bin/x64", "texmfs/install/miktex/bin/x64"]
+)
+def test_the_folder_of_a_whole_distribution_may_be_chosen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inside: str
+) -> None:
+    make_programs(tmp_path / "tex" / inside, "pdflatex")
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(toolchain, "capture", lambda *_: "")
+    found = toolchain.detect(str(tmp_path / "tex"))
+    assert found.programs["pdflatex"].parent == tmp_path / "tex" / inside
 
 
 def test_programs_in_the_current_folder_are_not_used(

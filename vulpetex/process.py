@@ -10,7 +10,8 @@ environment removes that, or TeX would load libraries meant for Vulpetex.
 TeX programs start others by name, such as the converter of EPS figures. Windows looks for them in
 the current folder first, which is the folder of the document, and a relative entry of ``PATH``
 does the same anywhere. The child environment turns both off, because a downloaded project could
-bring a program with one of those names.
+bring a program with one of those names. It adds the folder of the program itself, because a
+distribution may not be in ``PATH``, or not yet when it has just been installed.
 """
 
 from __future__ import annotations
@@ -28,14 +29,20 @@ from pathlib import Path
 WINDOWS = sys.platform == "win32"
 
 
-def child_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Return the environment for an external program, with ``extra`` applied on top."""
+def child_environment(
+    extra: Mapping[str, str] | None = None, program: str | Path = ""
+) -> dict[str, str]:
+    """Return the environment for the external ``program``, with ``extra`` applied on top."""
     environment = dict(os.environ)
-    environment["PATH"] = os.pathsep.join(
+    folders = [
         folder
         for folder in environment.get("PATH", "").split(os.pathsep)
         if os.path.isabs(folder.strip('"')) and not _is_bundled(folder.strip('"'))
-    )
+    ]
+    own = os.path.dirname(program)
+    if os.path.isabs(own) and own not in folders:
+        folders.insert(0, own)
+    environment["PATH"] = os.pathsep.join(folders)
     if WINDOWS:
         environment["NoDefaultCurrentDirectoryInExePath"] = "1"
     if getattr(sys, "frozen", False):
@@ -86,7 +93,7 @@ class Process:
             self._popen = subprocess.Popen(
                 [str(part) for part in command],
                 cwd=cwd,
-                env=child_environment(extra),
+                env=child_environment(extra, command[0]),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -186,7 +193,7 @@ def capture(command: Sequence[str | Path], cwd: Path, timeout: float) -> str:
             result = subprocess.run(
                 [str(part) for part in command],
                 cwd=cwd,
-                env=child_environment(),
+                env=child_environment(program=command[0]),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
