@@ -94,7 +94,6 @@ jobs:
           python -m pip install --require-hashes --requirement requirements.txt
           python -m pip install --no-deps --editable .
       - name: Install TeX as the program does
-        continue-on-error: true
         run: python -m pytest -m installation --capture=no tests/test_installer.py
       - name: Install Ghostscript, which TinyTeX does not have
         if: runner.os == 'Linux'
@@ -106,15 +105,13 @@ jobs:
         run: '"$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64/miktex" packages install latexmk'
       - name: Let MiKTeX install the packages of the documents
         if: runner.os == 'Windows'
-        continue-on-error: true
         shell: pwsh
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Test
-        continue-on-error: true
         shell: pwsh
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Show the logs of MiKTeX
-        if: always() && runner.os == 'Windows'
+        if: failure() && runner.os == 'Windows'
         run: tail --lines=60 "$LOCALAPPDATA"/MiKTeX/miktex/log/*.log
 
   lint:
