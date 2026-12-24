@@ -150,6 +150,7 @@ python -m pytest
 ruff check .
 ```
 
+[CONTRIBUTING.md](CONTRIBUTING.md) has the other commands, the layout of the code and its rules.
 `python -m pytest -m tex` also compiles real documents and needs a TeX distribution. The folder
 that runs without Python is built by PyInstaller:
 
