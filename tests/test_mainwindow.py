@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -32,6 +33,7 @@ from vulpetex.ui import (
     desktop,
     dialogs,
     editorarea,
+    failures,
     fileactions,
     insertions,
     theme,
@@ -788,6 +790,24 @@ def test_every_action_has_a_unique_shortcut(window: MainWindow) -> None:
             text = keys.toString()
             assert text not in seen, f"{text}: {seen[text]} and {action.text()}"
             seen[text] = action.text()
+
+
+def test_errors_of_the_program_are_kept_and_shown_once(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown = []
+    monkeypatch.setattr(failures, "show_error", lambda _parent, text: shown.append(text))
+    handler = failures.Failures(window)
+    for _ in range(2):
+        try:
+            raise ValueError("broken")
+        except ValueError:
+            handler.handle(*sys.exc_info())
+    QApplication.processEvents()
+    assert len(shown) == 1
+    assert "ValueError: broken" in shown[0]
+    assert str(failures.log_path()) in shown[0]
+    assert failures.log_path().read_text("utf-8").count("test_errors_of_the_program") == 2
 
 
 def test_long_names_of_templates_take_two_lines(window: MainWindow) -> None:

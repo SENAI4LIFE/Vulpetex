@@ -76,6 +76,17 @@ def test_usage_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert raised.value.code == 2
 
 
+def test_a_path_that_does_not_exist_reaches_the_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A program opened from the desktop has no terminal to show an error."""
+    app = pytest.importorskip("vulpetex.ui.app")
+    opened = []
+    monkeypatch.setattr(app, "run", lambda path: opened.append(path) or 0)
+    assert cli.main([str(tmp_path / "gone")]) == 0
+    assert opened == [tmp_path / "gone"]
+
+
 def test_the_version_needs_no_display() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "vulpetex", "--version"], capture_output=True, text=True, check=True

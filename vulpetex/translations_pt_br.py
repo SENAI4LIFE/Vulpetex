@@ -45,6 +45,8 @@ TEXTS = {
     "Align table columns": "Alinhar colunas da tabela",
     "Aligned equations": "Equações alinhadas",
     "All tags": "Todas as etiquetas",
+    "An unexpected error interrupted the last action: {error}\n\nThe details are in {path}.":
+        "Um erro inesperado interrompeu a última ação: {error}\n\nOs detalhes estão em {path}.",
     "Another program changed this file.": "Outro programa alterou este arquivo.",
     "Answer:": "Resposta:",
     "Answer the question raised in the introduction.": "Responda à pergunta feita na introdução.",
