@@ -646,7 +646,7 @@ class MainWindow(QMainWindow):
 
     def _saved(self) -> None:
         if self.workspace.settings.compile_on == "save":
-            self.compile()
+            self.compile(asked=False)
 
     def _save_all(self) -> None:
         if self.area.save_all():
@@ -658,27 +658,37 @@ class MainWindow(QMainWindow):
         else:
             self.compile()
 
-    def compile(self) -> None:
-        """Save everything and compile the document."""
-        if self.workspace.is_building or self.workspace.project is None:
+    def compile(self, *, asked: bool = True) -> None:
+        """Save everything and compile the document.
+
+        Without ``asked`` the compilation follows a save, so what prevents it is told in the
+        status bar: a dialog would interrupt the person at every save.
+        """
+        if self.workspace.project is None:
             return
         if self.workspace.document is None:
             self.tell(tr("This folder has no LaTeX document yet."), lasts=True)
             return
         if missing := self.workspace.missing_tools():
-            QMessageBox.information(self, tr("TeX was not found"), missing)
+            if asked:
+                QMessageBox.information(self, tr("TeX was not found"), missing)
+            else:
+                self.tell(missing, lasts=True)
             return
         if self.area.save_all():
             self.workspace.refresh()
-            if self._has_trust():
+            if self._has_trust(asks=asked):
                 self.workspace.build()
 
-    def _has_trust(self) -> bool:
+    def _has_trust(self, *, asks: bool) -> bool:
         """Ask the user to trust the project when its compiler needs that; return the answer."""
         work = self.workspace
         request = work.request()
         if work.project is None or request is None or not request.needs_trust:
             return True
+        if not asks:
+            self.tell(tr("LuaLaTeX only compiles projects you trust. Press F5 to decide."), lasts=True)
+            return False
         text = tr(
             "LuaLaTeX lets a document change and delete files on this computer. Trust this project "
             "only if you know where its files come from. It may then also run other programs."

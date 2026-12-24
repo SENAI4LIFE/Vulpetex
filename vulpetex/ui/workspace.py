@@ -74,6 +74,7 @@ class Workspace(QObject):
         self._from_log: list[Problem] = []
         self._current: Path | None = None
         self._builder: Builder | None = None
+        self._builds_again = False
         self._request: BuildRequest | None = None
         self._synctex: SyncTex | None = None
         self._languages: tuple[str, ...] | None = None
@@ -109,6 +110,7 @@ class Workspace(QObject):
     def close_project(self) -> None:
         self.cancel()
         self._builder = None
+        self._builds_again = False
         self._output_timer.stop()
         self.project = None
         self.document = None
@@ -196,11 +198,18 @@ class Workspace(QObject):
     def is_building(self) -> bool:
         return self._builder is not None
 
-    def build(self) -> bool:
-        """Start a compilation; return whether it started. The files must be saved before."""
+    def build(self) -> None:
+        """Compile the document, whose files must be saved before.
+
+        During a compilation this asks for another one after it, because the running one may
+        have read the files already.
+        """
+        if self.is_building:
+            self._builds_again = True
+            return
         request = self.request()
-        if request is None or self.is_building:
-            return False
+        if request is None:
+            return
         builder = Builder(self.toolchain, self.build_step.emit, self._lines.append)
         self._builder, self._request = builder, request
         self._lines.clear()
@@ -219,6 +228,7 @@ class Workspace(QObject):
         self._run(work, "build")
 
     def cancel(self) -> None:
+        self._builds_again = False
         if self._builder is not None:
             self._builder.cancel()
 
@@ -237,16 +247,19 @@ class Workspace(QObject):
         self._output_timer.stop()
         self._builder = None
         self._synctex = None
+        again, self._builds_again = self._builds_again, False
         if isinstance(result, str):
             self.failed.emit(result)
             self.build_finished.emit(None)
-            return
-        self.last_result = result
-        if self.document and self._request and self.document.root == self._request.root:
-            found = checks.check(self.document, self.sources)
-            self._from_log = checks.only_in_log(result.problems, found)
-            self._update_problems()
-        self.build_finished.emit(result)
+        else:
+            self.last_result = result
+            if self.document and self._request and self.document.root == self._request.root:
+                found = checks.check(self.document, self.sources)
+                self._from_log = checks.only_in_log(result.problems, found)
+                self._update_problems()
+            self.build_finished.emit(result)
+        if again:
+            self.build()
 
     def synctex(self) -> SyncTex | None:
         """Return the link between the PDF and the source, read when it is first needed."""

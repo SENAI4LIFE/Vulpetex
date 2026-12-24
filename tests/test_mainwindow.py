@@ -319,6 +319,20 @@ def test_compiling_without_tex_explains_what_to_install(
     assert not window.workspace.is_building
 
 
+def test_a_save_during_a_compilation_compiles_again(
+    window: MainWindow, fake_builds: list[object], wait: Callable[..., None]
+) -> None:
+    fake_builds.extend([(Status.SUCCESS, [])] * 2)
+    window.on_save.trigger()
+    window.save_action.trigger()
+    QTest.keyClicks(window.area.current(), "x")
+    window.save_action.trigger()
+    window.save_action.trigger()
+    wait(lambda: not window.workspace.is_building and not fake_builds)
+    QTest.qWait(50)
+    assert not window.workspace.is_building
+
+
 def test_an_internal_error_ends_the_compilation(
     window: MainWindow,
     fake_builds: list[object],
@@ -331,6 +345,17 @@ def test_an_internal_error_ends_the_compilation(
     wait(lambda: not window.workspace.is_building)
     assert "internal error" in window.state.text()
     assert window.build_button.text() == "Compile"
+
+
+def test_a_save_does_not_ask_for_trust(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("vulpetex.ui.mainwindow.confirm", lambda *_a, **_k: 1 / 0)
+    window.workspace.project.settings.engine = "lualatex"
+    window.on_save.trigger()
+    window.save_action.trigger()
+    assert "Press F5" in window.state.text()
+    assert not window.workspace.is_building
 
 
 def test_closing_the_project_during_a_build_ignores_its_result(

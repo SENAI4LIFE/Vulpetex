@@ -337,6 +337,8 @@ TEXTS = {
         "O LuaLaTeX permite que um documento altere e apague arquivos deste computador; por isso, só compila projetos em que você confia.",
     "LuaLaTeX lets a document change and delete files on this computer. Trust this project only if you know where its files come from. It may then also run other programs.":
         "O LuaLaTeX permite que um documento altere e apague arquivos deste computador. Confie neste projeto somente se souber de onde vieram os arquivos dele. Com isso, ele também poderá executar outros programas.",
+    "LuaLaTeX only compiles projects you trust. Press F5 to decide.":
+        "O LuaLaTeX só compila projetos em que você confia. Pressione F5 para decidir.",
     "Main file": "Arquivo principal",
     "Main file: this is what gets compiled.": "Arquivo principal: é ele que é compilado.",
     "Margins and paper size": "Margens e tamanho do papel",
