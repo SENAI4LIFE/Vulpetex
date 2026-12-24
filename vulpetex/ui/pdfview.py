@@ -55,7 +55,8 @@ from .widgets import WheelSteps
 
 ZOOM_STEPS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0)
 MAX_IMAGE_PIXELS = 24_000_000
-MAX_CACHED_PIXELS = 160_000_000
+MAX_CACHED_PIXELS = 48_000_000
+MAX_WAITING = 4
 WORDS_AROUND_CLICK = 60
 FLASH_MS = 1600
 _GAP = 12
@@ -186,10 +187,10 @@ class PdfView(QAbstractScrollArea):
         self.page_changed.emit(0, 0)
 
     def _replace(self, loaded: _Loaded | None, *, keep: bool) -> None:
+        self._forget_images()
+        if not keep:
+            self._stale = {}
         old, self._loaded = self._loaded, loaded
-        self._stale = {**self._stale, **self._images} if keep else {}
-        self._images = OrderedDict()
-        self._requested = {}
         self._boxes = []
         self._clear_selection()
         self._result = -1
@@ -319,7 +320,9 @@ class PdfView(QAbstractScrollArea):
         self.viewport().update()
 
     def _forget_images(self) -> None:
-        self._stale = {**self._stale, **self._images}
+        """Draw every page again; those on the screen show the old image meanwhile."""
+        old = {**self._stale, **self._images}
+        self._stale = {page: old[page] for page in self._visible_pages() if page in old}
         self._images = OrderedDict()
         self._requested = {}
 
@@ -339,31 +342,36 @@ class PdfView(QAbstractScrollArea):
         self.viewport().update()
 
     def _request(self, page: int, size: QSizeF) -> None:
-        """Ask the worker thread for the image of ``page`` at the resolution of the screen."""
+        """Ask the worker thread for the image of ``page`` at the resolution of the screen.
+
+        The thread draws in the order of the requests and none can be taken back, so only a few
+        wait at a time. The others are asked for when an image arrives, if still on the screen.
+        """
         ratio = self.devicePixelRatioF()
         width, height = size.width() * ratio, size.height() * ratio
         excess = width * height / MAX_IMAGE_PIXELS
         if excess > 1:
             width, height = width / excess**0.5, height / excess**0.5
         wanted = QSize(max(round(width), 1), max(round(height), 1))
-        if self._requested.get(page) != wanted:
+        waiting = self._requested.keys() - self._images.keys()
+        if self._requested.get(page) != wanted and len(waiting) < MAX_WAITING:
             self._requested[page] = wanted
             self._loaded.renderer.requestPage(page, wanted)
 
     def _rendered(self, page: int, size: QSize, image: QImage) -> None:
         if self.sender() is not (self._loaded.renderer if self._loaded else None):
             return
-        if self._requested.get(page) != size or image.isNull():
+        if self._requested.get(page) != size:
             return
         self._images[page] = image
         self._images.move_to_end(page)
         self._stale.pop(page, None)
         total = sum(item.width() * item.height() for item in self._images.values())
-        visible = set(self._visible_pages())
+        near = {page + step for page in self._visible_pages() for step in (-1, 0, 1)}
         for old in list(self._images):
             if total <= MAX_CACHED_PIXELS:
                 break
-            if old not in visible:
+            if old not in near:
                 dropped = self._images.pop(old)
                 self._requested.pop(old, None)
                 total -= dropped.width() * dropped.height()
@@ -380,17 +388,15 @@ class PdfView(QAbstractScrollArea):
         for page in pages:
             rect = self._page_rect(page)
             painter.fillRect(rect, Qt.GlobalColor.white)
-            image = self._images.get(page)
-            if image is None:
-                self._request(page, rect.size())
-                image = self._stale.get(page)
+            self._request(page, rect.size())
+            image = self._images.get(page, self._stale.get(page))
             if image is not None:
                 painter.drawImage(rect, image)
             painter.setPen(QPen(QColor(colors.border)))
             painter.drawRect(rect.adjusted(-1, -1, 0, 0))
             self._paint_marks(painter, page, rect)
         for page in (pages[-1] + 1, pages[0] - 1) if pages else ():
-            if 0 <= page < self.page_count and page not in self._images:
+            if 0 <= page < self.page_count:
                 self._request(page, self._page_rect(page).size())
 
     def _paint_marks(self, painter: QPainter, page: int, rect: QRectF) -> None:

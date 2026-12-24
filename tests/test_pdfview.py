@@ -15,6 +15,7 @@ from PySide6.QtTest import QTest
 
 from vulpetex.errors import DocumentError
 from vulpetex.synctex import Box
+from vulpetex.ui import pdfview
 from vulpetex.ui.pdfview import PdfView
 
 PAGES = ["alpha beta gamma\nsecond line", "middle page", "last page beta"]
@@ -50,6 +51,40 @@ def test_pages_are_drawn(view: PdfView, pdf: Path, wait: Callable[..., None]) ->
     inked = [(x, y) for x in range(60, 200) for y in range(60, 80) if image.pixelColor(x, y).alpha()]
     assert inked
     assert not view.grab().isNull()
+
+
+def test_pages_are_drawn_again_for_a_screen_with_more_pixels(
+    view: PdfView, pdf: Path, wait: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view.open(pdf)
+    wait(lambda: 0 in view._images)
+    width = view._images[0].width()
+    monkeypatch.setattr(view, "devicePixelRatioF", lambda: 2.0)
+    view.viewport().update()
+    wait(lambda: view._images[0].width() == 2 * width)
+
+
+def test_only_pages_near_the_screen_stay_in_memory(
+    view: PdfView,
+    pdf: Path,
+    pdf_bytes: Callable[..., bytes],
+    wait: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pdf.write_bytes(pdf_bytes([str(number) for number in range(12)]))
+    view.open(pdf)
+
+    def show_every_page() -> None:
+        for page in range(1, 13):
+            view.go_to_page(page)
+            wait(lambda page=page: page - 1 in view._images)
+
+    show_every_page()
+    view.set_zoom(2.0)
+    assert set(view._stale) <= {10, 11}
+    monkeypatch.setattr(pdfview, "MAX_CACHED_PIXELS", 1)
+    show_every_page()
+    assert len(view._images) < 6
 
 
 def test_the_file_can_be_replaced_while_open(
