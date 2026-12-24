@@ -59,7 +59,8 @@ include = ["assets", "scripts", "tests", "vulpetex", "requirements.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not tex'"
+markers = ["tex: runs a real TeX distribution; select it with -m tex"]
 
 [tool.ruff]
 line-length = 100
