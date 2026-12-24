@@ -599,6 +599,10 @@ TEXTS = {
     "The compilation did not produce a PDF. See the problems.":
         "A compilação não gerou um PDF. Veja os problemas.",
     "The compilation failed": "A compilação falhou",
+    "The compilation stopped at the file {name}: {reason}":
+        "A compilação parou no arquivo {name}: {reason}",
+    "The compilation stopped because of an internal error.":
+        "A compilação parou por causa de um erro interno.",
     "The compiler stopped early. Check that the document ends with \\end{document}.":
         "O compilador parou antes do fim. Confira se o documento termina com \\end{document}.",
     "The content goes beyond the margin. Rephrase the sentence, allow a break with \\-, or make the figure or table narrower.":

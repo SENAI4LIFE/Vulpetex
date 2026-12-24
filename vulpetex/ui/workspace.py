@@ -208,14 +208,15 @@ class Workspace(QObject):
         self.build_started.emit()
 
         def work() -> None:
+            outcome: BuildResult | str = tr("The compilation stopped because of an internal error.")
             try:
-                outcome: BuildResult | str = builder.build(request)
+                outcome = builder.build(request)
             except VulpetexError as error:
                 outcome = str(error)
-            self._finished.emit((builder, outcome))
+            finally:
+                self._finished.emit((builder, outcome))
 
-        threading.Thread(target=work, name="build", daemon=True).start()
-        return True
+        self._run(work, "build")
 
     def cancel(self) -> None:
         if self._builder is not None:

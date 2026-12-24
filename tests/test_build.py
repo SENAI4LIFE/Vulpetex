@@ -326,3 +326,14 @@ def test_generated_files_are_recognised() -> None:
     generated = ["a.aux", "a.synctex.gz", "a.run.xml", "A.LOG", "a.vulpetex.json", "a-blx.bib"]
     assert all(is_generated(name) for name in generated)
     assert not any(is_generated(name) for name in ["a.tex", "a.bib", "a.pdf", "a.sty", "a.png"])
+
+
+def test_a_file_that_another_program_locks_ends_the_build(
+    tex: FakeTex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(_job: object) -> None:
+        raise PermissionError(13, "Access is denied", str(tex.output / "main.aux"))
+
+    monkeypatch.setattr("vulpetex.build._Job._snapshot", fail)
+    with pytest.raises(BuildError, match=r"main\.aux: Access is denied"):
+        compile_with(tex)

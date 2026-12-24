@@ -160,7 +160,10 @@ def fake_builds(monkeypatch: pytest.MonkeyPatch, pdf_bytes: Callable[..., bytes]
         def build(self, request: object) -> object:
             self.on_step("pdflatex")
             self.on_output("This is TeX")
-            status, problems = results.pop(0)
+            result = results.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            status, problems = result
             folder = request.root.parent / "build"
             folder.mkdir(exist_ok=True)
             pdf = folder / "main.pdf"
@@ -314,6 +317,20 @@ def test_compiling_without_tex_explains_what_to_install(
     window.compile()
     assert "TeX Live" in shown[0]
     assert not window.workspace.is_building
+
+
+def test_an_internal_error_ends_the_compilation(
+    window: MainWindow,
+    fake_builds: list[object],
+    wait: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("threading.excepthook", lambda _failure: None)
+    fake_builds.append(ZeroDivisionError())
+    window.compile()
+    wait(lambda: not window.workspace.is_building)
+    assert "internal error" in window.state.text()
+    assert window.build_button.text() == "Compile"
 
 
 def test_closing_the_project_during_a_build_ignores_its_result(
