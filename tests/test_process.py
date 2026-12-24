@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from vulpetex import process, toolchain
-from vulpetex.process import Process
+from vulpetex.process import Cancelled, Process, Runner
 from vulpetex.toolchain import Toolchain
 
 
@@ -89,6 +89,21 @@ def test_a_packaged_program_restores_the_environment(
     monkeypatch.delenv("LD_LIBRARY_PATH_ORIG")
     assert "LD_LIBRARY_PATH" not in process.child_environment()
     assert process.child_environment()["PATH"] == folder
+
+
+def test_a_runner_that_was_cancelled_starts_nothing_else(tmp_path: Path) -> None:
+    started = []
+
+    def start(*command: object) -> Process:
+        started.append(command)
+        return Process([sys.executable, "-c", "print(1)"], tmp_path)
+
+    runner = Runner(start)
+    assert runner.run(["one"], tmp_path) == 0
+    runner.cancel()
+    with pytest.raises(Cancelled):
+        runner.run(["two"], tmp_path)
+    assert len(started) == 1
 
 
 def make_programs(folder: Path, *names: str) -> None:

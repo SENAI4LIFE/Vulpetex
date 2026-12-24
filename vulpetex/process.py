@@ -21,6 +21,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
@@ -120,6 +121,62 @@ class Process:
                 os.killpg(self._popen.pid, signal.SIGKILL)
         with contextlib.suppress(OSError):
             self._popen.kill()
+
+
+class Cancelled(Exception):
+    """Unwinds a task whose programs the user stopped; it never reaches the interface."""
+
+
+class Runner:
+    """Runs programs one after the other; ``cancel`` may be called from another thread."""
+
+    def __init__(self, start: Callable[..., Process] = Process) -> None:
+        self._start = start
+        self._cancelled = threading.Event()
+        self._lock = threading.Lock()
+        self._process: Process | None = None
+
+    @property
+    def cancelled(self) -> bool:
+        return self._cancelled.is_set()
+
+    def check(self) -> None:
+        """Raise ``Cancelled`` when the task was cancelled."""
+        if self.cancelled:
+            raise Cancelled
+
+    def cancel(self) -> None:
+        """Stop the running program and every later one."""
+        self._cancelled.set()
+        with self._lock:
+            process = self._process
+        if process is not None:
+            process.kill()
+
+    def run(
+        self,
+        command: Sequence[str | Path],
+        cwd: Path,
+        extra: Mapping[str, str] | None = None,
+        on_output: Callable[[str], None] = lambda _line: None,
+    ) -> int:
+        """Run one program to its end and return its exit code.
+
+        Raises ``Cancelled``, and ``OSError`` when the program cannot start.
+        """
+        self.check()
+        process = self._start(command, cwd, extra)
+        with self._lock:
+            self._process = process
+        if self.cancelled:
+            process.kill()
+        try:
+            code = process.wait(on_output)
+        finally:
+            with self._lock:
+                self._process = None
+        self.check()
+        return code
 
 
 def capture(command: Sequence[str | Path], cwd: Path, timeout: float) -> str:

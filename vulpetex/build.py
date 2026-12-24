@@ -24,7 +24,6 @@ import json
 import locale
 import os
 import re
-import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -46,7 +45,7 @@ from .logparser import (
     parse_latex_log,
 )
 from .problems import Problem, Severity
-from .process import WINDOWS, Process
+from .process import WINDOWS, Cancelled, Process, Runner
 from .toolchain import Toolchain
 
 ENGINES = {"pdflatex": "pdfLaTeX", "xelatex": "XeLaTeX", "lualatex": "LuaLaTeX"}
@@ -171,22 +170,11 @@ class Builder:
         self.toolchain = toolchain
         self.on_step = on_step
         self.on_output = on_output
-        self._start = start
-        self._cancelled = threading.Event()
-        self._lock = threading.Lock()
-        self._process: Process | None = None
+        self._runner = Runner(start)
 
     def cancel(self) -> None:
         """Stop the running program and every later one."""
-        self._cancelled.set()
-        with self._lock:
-            process = self._process
-        if process is not None:
-            process.kill()
-
-    @property
-    def cancelled(self) -> bool:
-        return self._cancelled.is_set()
+        self._runner.cancel()
 
     def build(self, request: BuildRequest) -> BuildResult:
         """Compile ``request``; raises ``BuildError`` when the compilation cannot start."""
@@ -194,7 +182,7 @@ class Builder:
         job = _Job(self, request)
         try:
             result = job.run()
-        except _Cancelled:
+        except Cancelled:
             job.remove_intermediate_files()
             result = BuildResult(Status.CANCELLED, steps=job.steps)
         result.seconds = time.monotonic() - started
@@ -207,31 +195,13 @@ class Builder:
         extra: Mapping[str, str],
         on_output: Callable[[str], None],
     ) -> int:
-        """Run one program to its end; raises ``_Cancelled`` when the build was cancelled."""
-        if self.cancelled:
-            raise _Cancelled
+        """Run one program to its end; raises ``Cancelled`` when the build was cancelled."""
         try:
-            process = self._start(command, cwd, extra)
+            return self._runner.run(command, cwd, extra, on_output)
         except OSError as error:
             name = Path(str(command[0])).name
             reason = error.strerror or str(error)
             raise BuildError(tr("Could not run {name}: {reason}", name=name, reason=reason)) from error
-        with self._lock:
-            self._process = process
-        if self.cancelled:
-            process.kill()
-        try:
-            code = process.wait(on_output)
-        finally:
-            with self._lock:
-                self._process = None
-        if self.cancelled:
-            raise _Cancelled
-        return code
-
-
-class _Cancelled(Exception):
-    """Internal: unwinds a build that the user cancelled."""
 
 
 class _Job:
