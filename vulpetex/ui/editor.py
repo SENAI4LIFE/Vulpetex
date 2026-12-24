@@ -45,6 +45,7 @@ from ..textfile import TextFormat
 from . import theme
 from .completer import Suggestions
 from .highlighter import LANGUAGES, SCANNERS, Highlighter, characters, units
+from .widgets import WheelSteps
 
 PAIRS = {"{": "}", "[": "]", "(": ")"}
 SEARCH_LIMIT = 20_000
@@ -117,6 +118,7 @@ class CodeEditor(QPlainTextEdit):
         self._folds: list[QTextCursor] = []
         self._places: list[QTextCursor] = []
         self._place = 0
+        self._wheel = WheelSteps()
         self._found: list[tuple[int, int]] = []
         self._marks: list[QTextEdit.ExtraSelection] = []
         self._read_revision = -1
@@ -937,7 +939,8 @@ class CodeEditor(QPlainTextEdit):
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.zoom_requested.emit(1 if event.angleDelta().y() > 0 else -1)
+            if steps := self._wheel.add(event.angleDelta().y()):
+                self.zoom_requested.emit(steps)
             event.accept()
             return
         self._close_list()

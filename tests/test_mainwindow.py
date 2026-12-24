@@ -39,7 +39,7 @@ from vulpetex.ui import (
 )
 from vulpetex.ui.mainwindow import MainWindow
 from vulpetex.ui.startpage import in_two_lines
-from vulpetex.ui.widgets import confirm
+from vulpetex.ui.widgets import WheelSteps, confirm
 from vulpetex.ui.workspace import Workspace
 
 MAIN = r"""\documentclass{article}
@@ -798,3 +798,9 @@ def test_long_names_of_templates_take_two_lines(window: MainWindow) -> None:
     first, second = in_two_lines("Trabalho acadêmico " + "muito " * 9, metrics, width).split("\n")
     assert first == "Trabalho acadêmico"
     assert second.endswith("…")
+
+
+def test_the_wheel_moves_one_step_at_a_time() -> None:
+    wheel = WheelSteps()
+    assert [wheel.add(40) for _ in range(4)] == [0, 0, 1, 0]
+    assert [wheel.add(-120), wheel.add(-240), wheel.add(60), wheel.add(60)] == [-1, -2, 0, 1]

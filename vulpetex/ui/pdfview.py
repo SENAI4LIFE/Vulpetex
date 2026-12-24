@@ -51,6 +51,7 @@ from ..errors import DocumentError
 from ..i18n import tr
 from ..synctex import Box
 from . import theme
+from .widgets import WheelSteps
 
 ZOOM_STEPS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0)
 MAX_IMAGE_PIXELS = 24_000_000
@@ -138,6 +139,7 @@ class PdfView(QAbstractScrollArea):
         self._pressed_link: tuple[int, QPointF] | None = None
         self._result = -1
         self._shown_page = 0
+        self._wheel = WheelSteps()
         self._flash = QTimer(self, singleShot=True, interval=FLASH_MS)
         self._flash.timeout.connect(self._clear_boxes)
         self.verticalScrollBar().valueChanged.connect(self._scrolled)
@@ -602,7 +604,8 @@ class PdfView(QAbstractScrollArea):
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.step_zoom(1 if event.angleDelta().y() > 0 else -1, event.position())
+            if steps := self._wheel.add(event.angleDelta().y()):
+                self.step_zoom(steps, event.position())
             event.accept()
             return
         super().wheelEvent(event)

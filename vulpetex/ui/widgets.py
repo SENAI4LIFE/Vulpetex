@@ -132,6 +132,23 @@ def refresh_icons(root: QWidget) -> None:
             item.setIcon(theme.icon(name))
 
 
+class WheelSteps:
+    """Turns the movement of the wheel into steps; a touchpad sends many small movements."""
+
+    STEP = 120
+
+    def __init__(self) -> None:
+        self._rest = 0
+
+    def add(self, movement: int) -> int:
+        """Return how many steps are complete: positive away from the person."""
+        if movement * self._rest < 0:
+            self._rest = 0
+        steps = int((self._rest + movement) / self.STEP)
+        self._rest += movement - steps * self.STEP
+        return steps
+
+
 def shown_name(text: str) -> str:
     """Return ``text`` for a menu, tab or button, where ``&`` marks the letter of a shortcut."""
     return text.replace("&", "&&")
