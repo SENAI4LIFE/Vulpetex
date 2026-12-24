@@ -192,16 +192,21 @@ class Panel(QWidget):
         self.body.addLayout(row)
 
 
-def confirm(parent: QWidget, title: str, text: str, action: str) -> bool:
-    """Ask before something that is hard to undo; the button is named after the action."""
+def confirm(
+    parent: QWidget, title: str, text: str, action: str, *, enter_accepts: bool = True
+) -> bool:
+    """Ask before something that is hard to undo; the button is named after the action.
+
+    A question that may appear while someone types must not take the Enter key for a yes.
+    """
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Question)
     box.setWindowTitle(title)
     box.setTextFormat(Qt.TextFormat.PlainText)
     box.setText(text)
     accept = box.addButton(action, QMessageBox.ButtonRole.AcceptRole)
-    box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
-    box.setDefaultButton(accept)
+    cancel = box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(accept if enter_accepts else cancel)
     box.exec()
     return box.clickedButton() is accept
 

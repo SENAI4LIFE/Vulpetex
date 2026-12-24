@@ -56,7 +56,7 @@ from .references import ReferencesPanel
 from .searchpanel import SearchPanel
 from .startpage import StartPage
 from .symbolpanel import SymbolsPanel
-from .widgets import button, refresh_icons, show_error, spacer
+from .widgets import button, confirm, refresh_icons, show_error, spacer
 from .workspace import Workspace
 
 EDITED_SUFFIXES = (
@@ -673,7 +673,25 @@ class MainWindow(QMainWindow):
             return
         if self.area.save_all():
             self.workspace.refresh()
-            self.workspace.build()
+            if self._has_trust():
+                self.workspace.build()
+
+    def _has_trust(self) -> bool:
+        """Ask the user to trust the project when its compiler needs that; return the answer."""
+        work = self.workspace
+        request = work.request()
+        if work.project is None or request is None or not request.needs_trust:
+            return True
+        text = tr(
+            "LuaLaTeX lets a document change and delete files on this computer. Trust this project "
+            "only if you know where its files come from. It may then also run other programs."
+        )
+        title, action = tr("Trust this project?"), tr("Trust and compile")
+        if not confirm(self, title, text, action, enter_accepts=False):
+            return False
+        work.settings.set_trusted(work.project.folder, True)
+        work.save_settings()
+        return True
 
     def _build_started(self) -> None:
         self.output.clear()

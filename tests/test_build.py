@@ -267,6 +267,15 @@ def test_external_programs_need_the_trust_of_the_user(tex: FakeTex) -> None:
     assert not {"-norc", "-e"} & set(tex.commands[-1])
 
 
+def test_lualatex_needs_the_trust_of_the_user(tex: FakeTex) -> None:
+    for latexmk in (False, True):
+        with pytest.raises(BuildError, match="trust"):
+            compile_with(tex, engine="lualatex", use_latexmk=latexmk)
+    assert not tex.commands
+    compile_with(tex, engine="lualatex", trusted=True)
+    assert tex.programs == ["lualatex"]
+
+
 def test_folders_for_included_files_are_created(tex: FakeTex) -> None:
     (tex.folder / "main.tex").write_text("\\documentclass{book}\\include{ch/one}")
     (tex.folder / "ch").mkdir()

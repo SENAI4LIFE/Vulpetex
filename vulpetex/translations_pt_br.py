@@ -329,6 +329,12 @@ TEXTS = {
         "As listas só aceitam texto depois de um \\item, e \\item só funciona dentro de uma lista.",
     "Ln {line}, Col {column}": "Lin {line}, Col {column}",
     "Load the other version": "Carregar a outra versão",
+    "LuaLaTeX and packages such as minted need this permission (shell escape). A document that has it can run any program on this computer, so give it only to files you trust.":
+        "O LuaLaTeX e pacotes como o minted precisam desta permissão (shell escape). Um documento com ela pode executar qualquer programa neste computador; conceda-a apenas a arquivos em que você confia.",
+    "LuaLaTeX lets a document change and delete files on this computer, so it only compiles projects that you trust.":
+        "O LuaLaTeX permite que um documento altere e apague arquivos deste computador; por isso, só compila projetos em que você confia.",
+    "LuaLaTeX lets a document change and delete files on this computer. Trust this project only if you know where its files come from. It may then also run other programs.":
+        "O LuaLaTeX permite que um documento altere e apague arquivos deste computador. Confie neste projeto somente se souber de onde vieram os arquivos dele. Com isso, ele também poderá executar outros programas.",
     "Main file": "Arquivo principal",
     "Main file: this is what gets compiled.": "Arquivo principal: é ele que é compilado.",
     "Margins and paper size": "Margens e tamanho do papel",
@@ -416,8 +422,6 @@ TEXTS = {
     "Outline": "Roteiro",
     "Output": "Saída",
     "Output folder": "Pasta de saída",
-    "Packages such as minted need this permission (shell escape). A document that has it can run any program on this computer, so give it only to files you trust.":
-        "Pacotes como o minted precisam desta permissão (shell escape). Um documento com ela pode executar qualquer programa neste computador; conceda-a apenas a arquivos em que você confia.",
     "Page": "Página",
     "Pages": "Páginas",
     "Pages in landscape": "Páginas em paisagem",
@@ -670,6 +674,8 @@ TEXTS = {
     "Toolbar": "Barra de ferramentas",
     "{total} found": "{total} encontradas",
     "{total} replaced": "{total} substituídas",
+    "Trust and compile": "Confiar e compilar",
+    "Trust this project?": "Confiar neste projeto?",
     "Two \\label commands use the same name, so references may point to the wrong one.":
         "Dois comandos \\label usam o mesmo nome; as referências podem apontar para o errado.",
     "Type": "Tipo",

@@ -14,6 +14,7 @@ import argparse
 import locale
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from . import __version__, settings
@@ -37,11 +38,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--build", action="store_true", help="compile PATH without opening the window"
     )
+    parser.add_argument(
+        "--trust",
+        action="store_true",
+        help="with --build, let the document run programs, as LuaLaTeX and minted need",
+    )
     parser.add_argument("path", nargs="?", metavar="PATH", help="project folder or .tex file")
     return parser
 
 
-def build(path: Path) -> int:
+def build(path: Path, *, trusted: bool = False) -> int:
     """Compile a project folder or a file; print its problems and the path of the PDF."""
     if not path.exists():
         raise UsageError(tr("The path does not exist: {path}", path=path))
@@ -55,7 +61,8 @@ def build(path: Path) -> int:
     builder = Builder(
         detect(personal.tex_folder), on_step=lambda text: print(text, file=sys.stderr)
     )
-    result = builder.build(project.request(root, sources, personal))
+    request = project.request(root, sources, personal)
+    result = builder.build(replace(request, trusted=trusted or request.trusted))
     for problem in result.problems:
         if problem.severity is Severity.LAYOUT and not personal.show_layout_problems:
             continue
@@ -72,7 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.build:
             set_language(settings.load().language or match_language([locale.getlocale()[0] or ""]))
-            return build(path or Path.cwd())
+            return build(path or Path.cwd(), trusted=args.trust)
         from .ui.app import run
 
         return run(path)

@@ -37,7 +37,7 @@ def document(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     def start(command: Sequence, cwd: Path, extra: Mapping[str, str]) -> Process:
         return Process([sys.executable, script, *command[1:]], cwd, extra)
 
-    tools = Toolchain("TeX", {"pdflatex": Path("/tex/pdflatex")})
+    tools = Toolchain("TeX", {name: Path("/tex", name) for name in ("pdflatex", "lualatex")})
     monkeypatch.setattr(cli, "detect", lambda _folder: tools)
     monkeypatch.setattr(cli, "Builder", partial(Builder, start=start))
     folder = tmp_path / "work"
@@ -56,6 +56,15 @@ def test_a_build_with_errors_fails(document: Path, capsys: pytest.CaptureFixture
     document.write_text("\\documentclass{article}\n\\begin{document}\n\\oops\n")
     assert cli.main(["--build", str(document)]) == 1
     assert "main.tex:3: error: " in capsys.readouterr().out
+
+
+def test_lualatex_runs_only_on_request(
+    document: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document.write_text("% !TEX program = lualatex\n" + document.read_text())
+    assert cli.main(["--build", str(document)]) == 1
+    assert "trust" in capsys.readouterr().err
+    assert cli.main(["--build", "--trust", str(document)]) == 0
 
 
 def test_usage_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

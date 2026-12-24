@@ -352,8 +352,8 @@ class ProjectDialog(_Dialog):
         form.addRow(tr("Use latexmk"), self.latexmk)
         form.addRow("", self.trusted)
         warning = tr(
-            "Packages such as minted need this permission (shell escape). A document that has it "
-            "can run any program on this computer, so give it only to files you trust."
+            "LuaLaTeX and packages such as minted need this permission (shell escape). A document "
+            "that has it can run any program on this computer, so give it only to files you trust."
         )
         form.addRow("", label(warning, "muted", wraps=True))
 

@@ -10,10 +10,11 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QMimeData, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QCloseEvent, QDropEvent, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QFileDialog,
     QInputDialog,
@@ -29,6 +30,7 @@ from vulpetex.symbols import Symbol
 from vulpetex.toolchain import Toolchain
 from vulpetex.ui import desktop, dialogs, editorarea, fileactions, insertions, theme, workspace
 from vulpetex.ui.mainwindow import MainWindow
+from vulpetex.ui.widgets import confirm
 from vulpetex.ui.workspace import Workspace
 
 MAIN = r"""\documentclass{article}
@@ -253,6 +255,40 @@ def test_saving_compiles_only_when_asked(
     window.save_action.trigger()
     assert window.workspace.is_building
     wait(lambda: not window.workspace.is_building)
+
+
+@pytest.mark.parametrize("trusts", [True, False])
+def test_lualatex_asks_until_the_project_is_trusted(
+    window: MainWindow,
+    project: Path,
+    fake_builds: list[object],
+    wait: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+    trusts: bool,
+) -> None:
+    questions = []
+
+    def answer(_parent: object, title: str, *_: str, enter_accepts: bool) -> bool:
+        questions.append((title, enter_accepts))
+        return trusts
+
+    monkeypatch.setattr("vulpetex.ui.mainwindow.confirm", answer)
+    window.workspace.project.settings.engine = "lualatex"
+    fake_builds.extend([(Status.SUCCESS, [])] * 2)
+    for _ in range(2):
+        window.compile()
+        assert window.workspace.is_building is trusts
+        wait(lambda: not window.workspace.is_building)
+    assert questions == [("Trust this project?", False)] * (1 if trusts else 2)
+    assert settings.load().is_trusted(project) is trusts
+
+
+def test_the_enter_key_accepts_only_when_it_may(window: MainWindow) -> None:
+    for enter_accepts in (True, False):
+        QTimer.singleShot(
+            0, lambda: QTest.keyClick(QApplication.activeModalWidget(), Qt.Key.Key_Return)
+        )
+        assert confirm(window, "Title", "Text", "Do", enter_accepts=enter_accepts) is enter_accepts
 
 
 def test_compiling_without_tex_explains_what_to_install(

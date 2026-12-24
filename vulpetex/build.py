@@ -11,6 +11,7 @@ and not a requirement.
 Security boundary: a document can be hostile. Unless the user trusts the project,
 
 * the engine keeps its default restricted mode, without ``-shell-escape``;
+* LuaLaTeX does not run, because in that mode the Lua code of a document still changes any file;
 * ``latexmk`` does not read the ``latexmkrc`` of the project, which is a Perl program, and Biber
   does not read its ``biber.conf``, which chooses the file to write;
 * names read from auxiliary files are used only when they are plain file names.
@@ -97,6 +98,11 @@ class BuildRequest:
     use_latexmk: bool = False
     output_folder: str = "build"
     trusted: bool = False
+
+    @property
+    def needs_trust(self) -> bool:
+        """Tell whether the user has to trust the project before it can be compiled."""
+        return self.engine == "lualatex" and not self.trusted
 
 
 @dataclass(frozen=True)
@@ -241,6 +247,13 @@ class _Job:
     def _validate(self) -> None:
         if self.request.engine not in ENGINES:
             raise BuildError(tr("Unknown compiler: {engine}", engine=self.request.engine))
+        if self.request.needs_trust:
+            raise BuildError(
+                tr(
+                    "LuaLaTeX lets a document change and delete files on this computer, so it "
+                    "only compiles projects that you trust."
+                )
+            )
         if not self.root.is_file():
             raise BuildError(tr("The main file does not exist: {name}", name=self.root.name))
         if _UNSAFE_NAME.search(self.root.name):

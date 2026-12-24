@@ -47,8 +47,8 @@ The docstring of each module states its rules. Read it before changing the modul
 - Search LaTeX source in the text returned by `latex.mask`, so that comments and verbatim
   material are ignored and offsets stay valid.
 - A project is untrusted input. Values read from `.vulpetex.json`, from auxiliary files and from
-  ZIP archives are validated where they are read, and external programs need the trust of the
-  user.
+  ZIP archives are validated where they are read, and external programs, LuaLaTeX and settings
+  of the TeX programs need the trust of the user.
 - Start programs only through `process.py`, and open files and addresses only through
   `ui/desktop.py`. Both restore the library path that a packaged program changes.
 - File names must work on Windows and Linux: compare paths with `index.normalized`, and test

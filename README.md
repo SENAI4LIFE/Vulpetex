@@ -102,6 +102,9 @@ vulpetex PATH            open a project folder or a .tex file
 vulpetex --build PATH    compile without a window; the exit code is 0 when there is no error
 ```
 
+`--build --trust` also compiles documents that need the permission described in
+[Projects from other people](#projects-from-other-people).
+
 On the first screen, create a document from a template or open a folder that already has `.tex`
 files. Nothing is converted: the files stay plain LaTeX and other editors keep working with
 them.
@@ -133,9 +136,14 @@ languages to the spelling checker.
 
 ### Projects from other people
 
-A LaTeX document can run programs. Unless you mark a project as trusted in its settings, external
-programs stay disabled (`-shell-escape` is not used), a `latexmkrc` or a `biber.conf` in the
-project is ignored, and programs found inside the project are never started.
+A LaTeX document can run programs and change files. Until you trust a project, in its settings or
+when the program asks:
+
+- external programs stay disabled (`-shell-escape` is not used);
+- LuaLaTeX does not run, because the Lua code of a document can change and delete your files;
+- a `latexmkrc` or a `biber.conf` in the project is ignored.
+
+Programs inside a project are not started in the place of the TeX programs.
 
 ### Limits
 

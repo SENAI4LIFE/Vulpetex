@@ -93,7 +93,8 @@ def test_every_template_compiles(tools: Toolchain, tmp_path: Path) -> None:
 @pytest.mark.parametrize("engine", ENGINES)
 def test_a_click_and_a_line_find_each_other(tools: Toolchain, folder: Path, engine: str) -> None:
     body = "\\section{One}\nFirst paragraph.\n\nSecond one.\n\\newpage\nOn the next page."
-    result = compile_text(tools, folder, document(body), engine=engine)
+    trusted = engine == "lualatex"
+    result = compile_text(tools, folder, document(body), engine=engine, trusted=trusted)
     assert (result.status, result.pages) == (Status.SUCCESS, 2)
     links = SyncTex.load(result.pdf, folder)
     for line, page in ((5, 1), (7, 1), (9, 2)):
@@ -185,11 +186,12 @@ def test_an_endless_document_can_be_stopped(tools: Toolchain, folder: Path) -> N
     assert time.monotonic() - started < 10
 
 
-def test_a_document_cannot_run_programs(tools: Toolchain, folder: Path) -> None:
+@pytest.mark.parametrize("engine", ["pdflatex", "xelatex"])
+def test_a_document_cannot_run_programs(tools: Toolchain, folder: Path, engine: str) -> None:
     source = document("\\immediate\\write18{echo x > hacked.txt} x")
-    compile_text(tools, folder, source)
+    compile_text(tools, folder, source, engine=engine)
     assert not list(folder.rglob("hacked.txt"))
-    compile_text(tools, folder, source, trusted=True)
+    compile_text(tools, folder, source, engine=engine, trusted=True)
     assert list(folder.rglob("hacked.txt"))
 
 
