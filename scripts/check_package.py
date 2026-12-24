@@ -1,15 +1,19 @@
 """Start a packaged program and confirm that its window opens a project.
 
-Usage: ``python scripts/check_package.py dist/Vulpetex``
+Usage: ``python scripts/check_package.py dist/Vulpetex [--install-tex]``
 
 A package can be complete and still fail to start, because a library of the system is missing or
 Qt does not find its plugins. The program runs here with settings of its own, so the check never
 touches those of the person who runs it. The window needs a display; on a Linux computer without
 one, ``xvfb-run`` provides it.
+
+With ``--install-tex`` the program also installs TeX for the current user, unless the computer has
+one, and compiles a document that needs a package from outside the distribution.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
@@ -19,18 +23,20 @@ from pathlib import Path
 
 START_SECONDS = 90
 STABLE_SECONDS = 5
-DOCUMENT = "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n"
+INSTALL_SECONDS = 1500
+DOCUMENT = """\\documentclass{article}
+\\usepackage{lipsum}
+\\begin{document}
+\\lipsum
+\\end{document}
+"""
 
 
-def check(program: Path, scratch: Path) -> None:
-    project = scratch / "project"
-    project.mkdir()
-    (project / "main.tex").write_text(DOCUMENT, encoding="utf-8")
-    environment = os.environ | {"VULPETEX_HOME": str(scratch / "home")}
+def check_window(program: Path, project: Path, environment: dict[str, str]) -> None:
     subprocess.run([program, "--version"], env=environment, check=True, timeout=START_SECONDS)
     window = subprocess.Popen([program, project], env=environment)
     try:
-        opened = scratch / "home" / "config" / "projects.json"
+        opened = Path(environment["VULPETEX_HOME"]) / "config" / "projects.json"
         limit = time.monotonic() + START_SECONDS
         while not opened.is_file():
             if window.poll() is not None or time.monotonic() > limit:
@@ -44,12 +50,30 @@ def check(program: Path, scratch: Path) -> None:
         window.wait()
 
 
+def check_tex(program: Path, project: Path, environment: dict[str, str]) -> None:
+    for command in (["--install-tex"], ["--build", project]):
+        subprocess.run([program, *command], env=environment, check=True, timeout=INSTALL_SECONDS)
+    if not (project / "build" / "main.pdf").is_file():
+        raise SystemExit("The program did not write the PDF.")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--install-tex", action="store_true")
+    args = parser.parse_args()
     name = "Vulpetex.exe" if sys.platform == "win32" else "Vulpetex"
-    program = Path(sys.argv[1]).resolve() / name
+    program = args.folder.resolve() / name
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
-        check(program, Path(scratch))
-    print(f"{program} opened a project.")
+        project = Path(scratch, "project")
+        project.mkdir()
+        (project / "main.tex").write_text(DOCUMENT, encoding="utf-8")
+        environment = os.environ | {"VULPETEX_HOME": str(Path(scratch, "home"))}
+        check_window(program, project, environment)
+        print(f"{program} opened a project.")
+        if args.install_tex:
+            check_tex(program, project, environment)
+            print(f"{program} installed TeX and compiled the project.")
 
 
 if __name__ == "__main__":

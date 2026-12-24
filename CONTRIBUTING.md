@@ -25,7 +25,8 @@ Run test and lint before every commit; both must pass. Run the tests marked `tex
 `build.py`, `packages.py`, `logparser.py`, `synctex.py`, `vocabulary.py`, `symbols.py` or a
 template. They need the TeX packages listed in `.github/workflows/ci.yml`. After changing
 `installer.py`, `packages.py` or `toolchain.py`, start the CI workflow by hand (*Run workflow*): it
-installs MiKTeX and TinyTeX and runs the same tests with them.
+installs MiKTeX and TinyTeX and runs the same tests with them. The Package workflow started by
+hand does the same with the packaged program.
 
 ## Layout
 

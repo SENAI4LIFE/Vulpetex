@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: package-${{ github.ref }}
+  group: package-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -20,11 +20,13 @@ jobs:
   package:
     name: package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest]
+    env:
+      MORE: ${{ github.event_name == 'workflow_dispatch' && '--install-tex' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,10 +48,10 @@ jobs:
         run: pyinstaller --noconfirm scripts/vulpetex.spec
       - name: Start the program on Windows
         if: runner.os == 'Windows'
-        run: python scripts/check_package.py dist/Vulpetex
+        run: python scripts/check_package.py dist/Vulpetex $MORE
       - name: Start the program on Linux
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum python scripts/check_package.py dist/Vulpetex
+        run: xvfb-run --auto-servernum python scripts/check_package.py dist/Vulpetex $MORE
       - name: Keep the permissions of the files on Linux
         if: runner.os == 'Linux'
         run: tar --create --gzip --directory dist --file Vulpetex-linux-x64.tar.gz Vulpetex
