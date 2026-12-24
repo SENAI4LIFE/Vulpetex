@@ -1,0 +1,32 @@
+\documentclass[11pt, a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[<<babel>>]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{<<path:figures>>/}}
+
+\title{<<title>>}
+\author{<<author>>}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\include{<<path:chapters>>/<<path:introduction>>}
+\include{<<path:chapters>>/<<path:method>>}
+\include{<<path:chapters>>/<<path:results>>}
+\include{<<path:chapters>>/<<path:conclusion>>}
+
+\bibliographystyle{plain}
+\bibliography{<<path:references>>}
+
+\end{document}

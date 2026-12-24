@@ -1,0 +1,69 @@
+\documentclass[12pt, a4paper, oneside, chapter=TITLE, english, brazil]{abntex2}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{indentfirst}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[alf]{abntex2cite}
+
+\graphicspath{{figuras/}}
+\hypersetup{hidelinks}
+
+\titulo{<<title>>}
+\autor{<<author>>}
+\orientador{Nome da pessoa que orienta}
+\instituicao{%
+  Nome da instituição
+  \par
+  Nome do curso}
+\local{Cidade}
+\data{<<year>>}
+\tipotrabalho{Trabalho de conclusão de curso}
+\preambulo{Trabalho de conclusão de curso apresentado ao curso como requisito parcial para a
+  obtenção do título.}
+
+\begin{document}
+
+\selectlanguage{brazil}
+\frenchspacing
+
+\pretextual
+\imprimircapa
+\imprimirfolhaderosto
+
+\begin{resumo}
+  Apresente o tema, o objetivo, o método, os resultados e a conclusão em um único parágrafo, de
+  150 a 500 palavras.
+
+  \vspace{\onelineskip}
+  \noindent
+  \textbf{Palavras-chave}: primeira; segunda; terceira.
+\end{resumo}
+
+\begin{resumo}[Abstract]
+  \begin{otherlanguage*}{english}
+    Write here the English version of the abstract.
+
+    \vspace{\onelineskip}
+    \noindent
+    \textbf{Keywords}: first; second; third.
+  \end{otherlanguage*}
+\end{resumo}
+
+\listoftables*
+\cleardoublepage
+\tableofcontents*
+\cleardoublepage
+
+\textual
+\include{capitulos/introducao}
+\include{capitulos/metodologia}
+\include{capitulos/resultados}
+\include{capitulos/conclusao}
+
+\postextual
+\bibliography{referencias}
+
+\end{document}

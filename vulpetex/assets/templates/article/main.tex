@@ -1,0 +1,69 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[<<babel>>]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{<<path:figures>>/}}
+
+\title{<<title>>}
+\author{<<author>>}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  <<Summarize the problem, the method and the main result in one paragraph.>>
+\end{abstract}
+
+\section{<<Introduction>>}
+\label{sec:<<path:introduction>>}
+
+<<Present the subject and say why it matters.>> <<Cite your sources>>~\cite{knuth1984}.
+
+\section{<<Method>>}
+\label{sec:<<path:method>>}
+
+<<Describe what was done. An equation with a number:>>
+\begin{equation}
+  \label{eq:<<path:mean>>}
+  \bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i
+\end{equation}
+
+\section{<<Results>>}
+\label{sec:<<path:results>>}
+
+<<Refer to tables and equations by their label:>>
+\ref{tab:<<path:results>>}, \eqref{eq:<<path:mean>>}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{<<Results>>}
+  \label{tab:<<path:results>>}
+  \begin{tabular}{lrr}
+    \toprule
+    <<Sample>> & $n$ & $\bar{x}$ \\
+    \midrule
+    A          & 10  & 1.52      \\
+    B          & 12  & 1.61      \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{<<Conclusion>>}
+\label{sec:<<path:conclusion>>}
+
+<<Answer the question raised in the introduction.>>
+
+\bibliographystyle{plain}
+\bibliography{<<path:references>>}
+
+\end{document}

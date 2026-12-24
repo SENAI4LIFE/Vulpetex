@@ -1,0 +1,37 @@
+\documentclass[11pt, a4paper]{book}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[<<babel>>]{babel}
+\usepackage[inner=3cm, outer=2.5cm, top=2.5cm, bottom=3cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{makeidx}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{<<path:figures>>/}}
+\makeindex
+
+\title{<<title>>}
+\author{<<author>>}
+\date{\today}
+
+\begin{document}
+
+\frontmatter
+\maketitle
+\include{<<path:chapters>>/<<path:preface>>}
+\tableofcontents
+
+\mainmatter
+\include{<<path:chapters>>/<<path:introduction>>}
+\include{<<path:chapters>>/<<path:development>>}
+
+\backmatter
+\bibliographystyle{plain}
+\bibliography{<<path:references>>}
+\printindex
+
+\end{document}

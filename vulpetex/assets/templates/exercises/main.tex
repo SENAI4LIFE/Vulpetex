@@ -1,0 +1,56 @@
+\documentclass[11pt, a4paper, addpoints]{exam}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[<<babel>>]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+
+% \printanswers
+
+\pointname{ <<points>>}
+\pointpoints{<<point>>}{<<points>>}
+\renewcommand{\solutiontitle}{\noindent\textbf{<<Answer:>>}\enspace}
+\CorrectChoiceEmphasis{\bfseries}
+
+\pagestyle{headandfoot}
+\firstpageheader{<<author>>}{}{\today}
+\runningheader{<<title>>}{}{\today}
+\footer{}{\thepage}{}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries <<title>>}
+\end{center}
+
+\noindent <<Name:>>~\hrulefill
+
+\bigskip
+
+\begin{questions}
+
+  \question[2]
+  <<Solve the equation>> $x^2 - 5x + 6 = 0$.
+  \begin{solution}[4cm]
+    $x = 2$ <<or>> $x = 3$
+  \end{solution}
+
+  \question[1]
+  <<Mark the prime number.>>
+  \begin{choices}
+    \choice 21
+    \CorrectChoice 23
+    \choice 25
+  \end{choices}
+
+  \question
+  <<A question with parts:>>
+  \begin{parts}
+    \part[1] <<First part.>>
+    \part[1] <<Second part.>>
+  \end{parts}
+
+\end{questions}
+
+\end{document}
