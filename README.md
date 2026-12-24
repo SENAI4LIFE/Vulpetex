@@ -43,6 +43,65 @@ The interface is in English and Brazilian Portuguese, with a light and a dark th
 Vulpetex does not synchronize files and does not let several people edit at the same time. It uses
 the internet only to install TeX and LaTeX packages; your documents stay on the computer.
 
+A new article, from the template to the PDF, with an equation written with the suggestions:
+
+https://github.com/user-attachments/assets/8df16d80-e777-4c00-8b84-82030f3c961a
+
+[Usage](#usage) has four shorter videos.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-completion-dark.png">
+  <img src="assets/screenshot-completion-light.png" alt="The source of an article with a list below the cursor: three references, each with its key, authors, year and title">
+</picture>
+<br>Suggestions while typing; for a citation, they show the author, the year and the title
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-problems-dark.png">
+  <img src="assets/screenshot-problems-light.png" alt="The source above and two problems below, an unknown command and a label that does not exist, with an explanation of the first one">
+</picture>
+<br>Problems with their file, line and usual cause
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-figure-dark.png">
+  <img src="assets/screenshot-figure-light.png" alt="The window that inserts a figure: a preview of the image, its width, the caption and the label">
+</picture>
+<br>Figures, with a preview of the image
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-symbols-dark.png">
+  <img src="assets/screenshot-symbols-light.png" alt="A palette of Greek letters beside the source of an equation">
+</picture>
+<br>A palette of symbols, inserted with a click
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-install-tex-dark.png">
+  <img src="assets/screenshot-install-tex-light.png" alt="The offer to install TeX over the first screen, with the size of the download">
+</picture>
+<br>The offer to install TeX, on a computer without it
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-portuguese-dark.png">
+  <img src="assets/screenshot-portuguese-light.png" alt="The window in Brazilian Portuguese: the chapters of an academic work on the left and the introduction on the right">
+</picture>
+<br>The interface in Brazilian Portuguese, with the template for ABNT academic works
+</td>
+</tr>
+</table>
+
 ## Requirements
 
 - Windows 10 (version 1809) or newer, 64-bit, or a 64-bit Linux desktop
@@ -127,6 +186,49 @@ vulpetex --install-tex   install TeX for the current user, unless the computer h
 On the first screen, create a document from a template or open a folder that already has `.tex`
 files. Nothing is converted: the files stay plain LaTeX and other editors keep working with
 them.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Find and fix problems**
+
+https://github.com/user-attachments/assets/d9e4c1d5-70f5-496b-abef-e05085a62898
+
+A label that does not exist is marked while typing. Compiling finds the unknown command, and `F8` goes from one problem to the next.
+
+</td>
+<td width="50%" valign="top">
+
+**Between the PDF and the source**
+
+https://github.com/user-attachments/assets/73a59c6a-b328-48cf-985a-67e58c256064
+
+A double click on the PDF opens its source, and `F6` shows the place of the cursor in the PDF.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**A table from a spreadsheet**
+
+https://github.com/user-attachments/assets/78eeb0c0-5c72-47ce-acc6-a457227e0d40
+
+The copied cells become a LaTeX table, with the numbers aligned, a caption and a label.
+
+</td>
+<td width="50%" valign="top">
+
+**Rename a label in every file**
+
+https://github.com/user-attachments/assets/5ed839d2-34ea-45c0-8c52-938af8a18bd3
+
+The new name goes to the five places, in four files, that mention the label.
+
+</td>
+</tr>
+</table>
 
 | Action                                       | Keys                                  |
 | -------------------------------------------- | ------------------------------------- |
