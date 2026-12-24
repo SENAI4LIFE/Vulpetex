@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Vulpetex
+GenericName=LaTeX editor
+GenericName[pt_BR]=Editor de LaTeX
+Comment=Write, compile and organize LaTeX documents
+Comment[pt_BR]=Escreva, compile e organize documentos LaTeX
+Exec=vulpetex %f
+Icon=vulpetex
+Terminal=false
+Categories=Office;Publishing;Science;Qt;
+MimeType=text/x-tex;
+StartupWMClass=vulpetex

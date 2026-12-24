@@ -50,8 +50,12 @@ path = "vulpetex/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["vulpetex"]
 
+[tool.hatch.build.targets.wheel.shared-data]
+"assets/vulpetex.desktop" = "share/applications/vulpetex.desktop"
+"vulpetex/assets/icon.svg" = "share/icons/hicolor/scalable/apps/vulpetex.svg"
+
 [tool.hatch.build.targets.sdist]
-include = ["tests", "vulpetex", "requirements.txt"]
+include = ["assets", "scripts", "tests", "vulpetex", "requirements.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
