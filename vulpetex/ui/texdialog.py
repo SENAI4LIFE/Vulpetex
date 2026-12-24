@@ -191,5 +191,5 @@ class TexDialog(QDialog):
             self._decline()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        event.ignore()
-        self.reject()
+        """Hide without a refusal, because the program also closes this window when it quits."""
+        event.setAccepted(not self.is_busy)

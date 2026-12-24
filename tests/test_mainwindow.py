@@ -459,7 +459,10 @@ def test_compiling_without_tex_offers_to_install_it(
 
 
 def test_the_offer_at_the_start_is_not_repeated_after_a_refusal(
-    start: Callable[[], MainWindow], tools: dict[str, Toolchain], wait: Callable[..., None]
+    start: Callable[[], MainWindow],
+    tools: dict[str, Toolchain],
+    project: Path,
+    wait: Callable[..., None],
 ) -> None:
     first = start()
     first.workspace.find_toolchain()
@@ -473,6 +476,22 @@ def test_the_offer_at_the_start_is_not_repeated_after_a_refusal(
     first.workspace.find_toolchain()
     QTest.qWait(50)
     assert not first._tex.isVisible()
+    second.open_path(project)
+    second.compile()
+    wait(lambda: second._tex is not None and second._tex.isVisible())
+
+
+def test_the_offer_returns_when_the_program_ends_without_an_answer(
+    start: Callable[[], MainWindow], tools: dict[str, Toolchain], wait: Callable[..., None]
+) -> None:
+    first = start()
+    first.workspace.find_toolchain()
+    wait(lambda: first._tex is not None)
+    QApplication.closeAllWindows()
+    assert not first._tex.isVisible()
+    second = start()
+    second.workspace.find_toolchain()
+    wait(lambda: second._tex is not None)
 
 
 def test_quitting_stops_the_installation(
