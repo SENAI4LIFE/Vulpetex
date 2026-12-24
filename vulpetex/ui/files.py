@@ -18,6 +18,11 @@ from ..project import Project
 from . import theme
 from .widgets import Panel, button
 
+EDITED_SUFFIXES = (
+    ".tex", ".ltx", ".bib", ".sty", ".cls", ".tikz", ".txt", ".md", ".csv", ".bst", ".cfg",
+    ".def", ".bbx", ".cbx", ".lbx", ".py", ".r", ".m", ".c", ".cpp", ".h", ".java", ".json",
+    ".dat", ".log",
+)  # fmt: skip
 _PATH = Qt.ItemDataRole.UserRole
 _IS_FOLDER = Qt.ItemDataRole.UserRole + 1
 _ICONS = {
@@ -28,6 +33,11 @@ _ICONS = {
     ".sty": "file-code",
     ".pdf": "file-type",
 }
+
+
+def is_edited(path: Path) -> bool:
+    """Tell whether the editor opens ``path``, instead of another program."""
+    return not path.suffix or path.suffix.lower() in EDITED_SUFFIXES
 
 
 class _Tree(QTreeWidget):

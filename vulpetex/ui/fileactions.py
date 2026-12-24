@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QObject, Signal
-from PySide6.QtWidgets import QFileDialog, QInputDialog, QWidget
+from PySide6.QtCore import QFile, QObject, QTimer, Signal
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QWidget
 
 from .. import refactor, templates
 from ..archive import export_project, import_project
@@ -19,11 +20,22 @@ from ..templates import Template
 from ..textfile import write_bytes
 from .dialogs import NewProjectDialog, slug
 from .editorarea import EditorArea
+from .files import EDITED_SUFFIXES
 from .widgets import confirm, show_error
 from .workspace import Workspace
 
 IMAGE_FOLDERS = ("figures", "figuras", "images", "imagens", "img", "fig")
 SOURCE_SUFFIXES = (".tex", ".ltx", ".sty", ".cls")
+_EXTENSION = re.compile(r"^\.|\.(?=[a-z0-9]{1,4}$)[0-9]*[a-z]")
+
+
+def with_extension(name: str, usual: str = ".tex") -> str:
+    """Return ``name`` with the ``usual`` extension unless it brings one.
+
+    A dot alone does not make an extension: “2. Method” and “v1.0” are names.
+    """
+    has_one = _EXTENSION.search(name) or Path(name).suffix.lower() in EDITED_SUFFIXES
+    return name if has_one else name + usual
 
 
 def move_to_trash(path: Path) -> bool:
@@ -58,9 +70,16 @@ class FileActions(QObject):
             show_error(self._window, str(error))
             return None
 
-    def _ask_name(self, title: str, question: str, current: str = "") -> str:
-        text, accepted = QInputDialog.getText(self._window, title, question, text=current)
-        return text.strip() if accepted else ""
+    def _ask_name(self, title: str, question: str, current: str = "", selected: int = -1) -> str:
+        """Ask for a name; only the first ``selected`` letters of ``current`` get replaced."""
+        dialog = QInputDialog(self._window)
+        dialog.setWindowTitle(title)
+        dialog.setLabelText(question)
+        dialog.setTextValue(current)
+        dialog.resize(420, dialog.sizeHint().height())
+        if selected > 0 and (field := dialog.findChild(QLineEdit)):
+            QTimer.singleShot(0, field, lambda: field.setSelection(0, selected))
+        return dialog.textValue().strip() if dialog.exec() else ""
 
     def new_project(self, template: Template | None = None) -> None:
         """Ask for the details of a new document, create it and open it."""
@@ -154,7 +173,7 @@ class FileActions(QObject):
         self.told.emit(tr("Saved in {path}", path=target))
 
     def create(self, folder: Path, is_folder: bool) -> None:
-        """Ask for a name and create a file or a folder; a file without extension is ``.tex``."""
+        """Ask for a name and create a file or a folder; the usual file is a ``.tex``."""
         title = tr("New folder") if is_folder else tr("New file")
         name = self._ask_name(title, tr("Name:"))
         if not name:
@@ -163,17 +182,18 @@ class FileActions(QObject):
             self._try(lambda: self._project.create_folder(folder, name))
             self._workspace.rescan()
             return
-        if not Path(name).suffix:
-            name += ".tex"
-        path = self._try(lambda: self._project.create_file(folder, name))
+        path = self._try(lambda: self._project.create_file(folder, with_extension(name)))
         if path is not None:
             self._workspace.rescan()
             self._area.open(path)
 
     def rename(self, path: Path) -> None:
-        name = self._ask_name(tr("Rename"), tr("New name:"), path.name)
+        """Ask for the new name; a file keeps its extension unless another one is typed."""
+        suffix = "" if path.is_dir() else path.suffix
+        selected = len(path.name) - len(suffix)
+        name = self._ask_name(tr("Rename"), tr("New name:"), path.name, selected)
         if name and name != path.name:
-            self.move(path, path.parent, name)
+            self.move(path, path.parent, with_extension(name, suffix))
 
     def move(self, path: Path, folder: Path, name: str = "") -> None:
         """Move or rename ``path`` and correct the commands that mention it."""

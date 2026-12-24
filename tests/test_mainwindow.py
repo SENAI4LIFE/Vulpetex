@@ -28,7 +28,15 @@ from vulpetex.build import BuildResult, Status
 from vulpetex.problems import Problem, Severity
 from vulpetex.symbols import Symbol
 from vulpetex.toolchain import Toolchain
-from vulpetex.ui import desktop, dialogs, editorarea, fileactions, insertions, theme, workspace
+from vulpetex.ui import (
+    desktop,
+    dialogs,
+    editorarea,
+    fileactions,
+    insertions,
+    theme,
+    workspace,
+)
 from vulpetex.ui.mainwindow import MainWindow
 from vulpetex.ui.widgets import confirm
 from vulpetex.ui.workspace import Workspace
@@ -108,9 +116,11 @@ def answer(monkeypatch: pytest.MonkeyPatch) -> Answers:
     """Return a function that prepares what the user answers in the next dialogs."""
 
     def prepare(*, name: str | None = None, confirms: bool = True, files: tuple = ()) -> None:
-        monkeypatch.setattr(
-            QInputDialog, "getText", lambda *_a, **_k: (name or "", name is not None)
-        )
+        def type_name(dialog: QInputDialog) -> bool:
+            dialog.setTextValue(name or "")
+            return name is not None
+
+        monkeypatch.setattr(QInputDialog, "exec", type_name)
         for module in (fileactions, editorarea):
             monkeypatch.setattr(module, "confirm", lambda *_: confirms)
         replies = iter(files)
@@ -359,6 +369,33 @@ def test_creating_a_file_opens_it(window: MainWindow, project: Path, answer: Ans
     answer(name="data")
     window.files.create(project, True)
     assert (project / "data").is_dir()
+
+
+@pytest.mark.parametrize(
+    ("typed", "name"),
+    [
+        ("intro", "intro.tex"),
+        ("2. Method", "2. Method.tex"),
+        ("v1.0", "v1.0.tex"),
+        ("refs.bib", "refs.bib"),
+        ("photo.jp2", "photo.jp2"),
+        ("DATA.CSV", "DATA.CSV"),
+        (".latexmkrc", ".latexmkrc"),
+    ],
+)
+def test_a_name_without_extension_gets_the_usual_one(typed: str, name: str) -> None:
+    assert fileactions.with_extension(typed) == name
+
+
+def test_a_file_that_is_renamed_keeps_its_extension(
+    window: MainWindow, project: Path, answer: Answers
+) -> None:
+    answer(name="2. Results")
+    window.files.rename(project / "chapters" / "one.tex")
+    assert (project / "chapters" / "2. Results.tex").is_file()
+    answer(name="text.v2")
+    window.files.rename(project / "chapters")
+    assert (project / "text.v2" / "2. Results.tex").is_file()
 
 
 def test_deleting_sends_to_the_trash_and_closes_the_tab(

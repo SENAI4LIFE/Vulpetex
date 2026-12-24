@@ -46,7 +46,7 @@ from .dialogs import HOMEPAGE, AboutDialog, ProjectDialog, SettingsDialog, Stati
 from .editor import CodeEditor
 from .editorarea import EditorArea
 from .fileactions import FileActions
-from .files import FilesPanel
+from .files import FilesPanel, is_edited
 from .insertions import HEADINGS, Insertions
 from .messages import OutputPanel, ProblemsPanel
 from .outline import OutlinePanel
@@ -59,11 +59,6 @@ from .symbolpanel import SymbolsPanel
 from .widgets import button, confirm, refresh_icons, show_error, spacer
 from .workspace import Workspace
 
-EDITED_SUFFIXES = (
-    ".tex", ".ltx", ".bib", ".sty", ".cls", ".tikz", ".txt", ".md", ".csv", ".bst", ".cfg",
-    ".def", ".bbx", ".cbx", ".lbx", ".py", ".r", ".m", ".c", ".cpp", ".h", ".java", ".json",
-    ".dat", ".log",
-)  # fmt: skip
 MESSAGE_MS = 6000
 
 
@@ -558,7 +553,7 @@ class MainWindow(QMainWindow):
 
     def open_file(self, path: Path) -> None:
         """Open a text file in a tab, and anything else in the program the system uses."""
-        if path.suffix.lower() in EDITED_SUFFIXES or not path.suffix:
+        if is_edited(path):
             self.area.open(path)
         else:
             desktop.open_path(path)
