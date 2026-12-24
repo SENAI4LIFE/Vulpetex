@@ -35,6 +35,7 @@ class FakeTex:
         self.output = folder / "build"
         self.commands: list[list[str]] = []
         self.behaviours: dict[str, Behaviour] = {}
+        self.printed = "done\n"
         self.killed = threading.Event()
 
     def __call__(self, command: Sequence, _cwd: Path, _extra: Mapping[str, str]) -> FakeTex:
@@ -49,9 +50,9 @@ class FakeTex:
         name = self.programs[-1]
         runs = self.programs.count(name)
         log = self.behaviours.get(name, lambda _folder, _run: "")(self.output, runs)
-        if name in ("pdflatex", "latexmk"):
+        if name in ("pdflatex", "xelatex", "latexmk"):
             (self.output / "main.log").write_text(log, "utf-8")
-        on_output("done\n")
+        on_output(self.printed)
         return 0
 
     def kill(self) -> None:
@@ -215,6 +216,21 @@ def test_miktex_gets_only_the_options_that_its_compilers_know(
 ) -> None:
     compile_with(tex, distribution="MiKTeX 26.5", engine=engine, trusted=True)
     assert ("-max-print-line=10000" in tex.commands[0]) is is_known
+
+
+@pytest.mark.parametrize("latexmk", [False, True])
+def test_a_pdf_that_xelatex_could_not_finish_is_an_error(tex: FakeTex, latexmk: bool) -> None:
+    source = "\\documentclass{article}\n\\begin{document}\n\\includegraphics{figure.eps}\n"
+    (tex.folder / "main.tex").write_text(source)
+    tex.behaviours["xelatex"] = tex.behaviours["latexmk"] = typeset()
+    tex.printed = 'xdvipdfmx:fatal: Image inclusion failed for "figure.eps" (page=1).\n'
+    result = compile_with(tex, engine="xelatex", use_latexmk=latexmk)
+    assert (result.status, result.pdf) == (Status.FAILED, None)
+    assert [problem.line for problem in result.problems] == [3]
+    assert "figure.eps" in result.problems[0].message
+    assert "Ghostscript" in result.problems[0].advice
+    tex.printed = "done\n"
+    assert compile_with(tex, engine="xelatex", use_latexmk=latexmk).status is Status.SUCCESS
 
 
 def test_an_old_pdf_is_not_presented_as_the_result(tex: FakeTex) -> None:

@@ -629,6 +629,7 @@ TEXTS = {
     "The package is loaded twice with different options. Keep a single \\usepackage, or pass the options before the class loads it.":
         "O pacote é carregado duas vezes com opções diferentes. Mantenha um só \\usepackage ou passe as opções antes que a classe o carregue.",
     "The path does not exist: {path}": "O caminho não existe: {path}",
+    "The PDF could not be finished: {reason}": "Não foi possível concluir o PDF: {reason}",
     "The PDF is damaged or protected by a password.":
         "O PDF está danificado ou protegido por senha.",
     "The reference “{name}” does not exist.": "A referência “{name}” não existe.",
@@ -651,6 +652,8 @@ TEXTS = {
         "Este documento precisa de outro compilador. Escolha XeLaTeX ou LuaLaTeX e compile de novo.",
     "This entry has no key.": "Esta entrada não tem chave de citação.",
     "This entry is not closed.": "Esta entrada não foi fechada.",
+    "This figure could not be converted. EPS files need Ghostscript and epstopdf; install them, or save the figure as PDF.":
+        "Não foi possível converter esta figura. Arquivos EPS precisam do Ghostscript e do epstopdf; instale-os ou salve a figura como PDF.",
     "This folder has no LaTeX document yet.": "Esta pasta ainda não tem um documento LaTeX.",
     "This is not a text file.": "Este não é um arquivo de texto.",
     "This line does not appear in the PDF.": "Esta linha não aparece no PDF.",

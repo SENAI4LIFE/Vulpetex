@@ -78,6 +78,8 @@ sudo apt install biber latexmk lmodern tex-gyre texlive-bibtex-extra \
   texlive-plain-generic texlive-publishers texlive-science texlive-xetex
 ```
 
+Figures in EPS also need `ghostscript` and `texlive-font-utils`.
+
 From the source, with a menu entry for the desktop:
 
 ```

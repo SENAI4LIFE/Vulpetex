@@ -12,6 +12,13 @@ from .i18n import mark, tr
 
 _ADVICE: tuple[tuple[str, str], ...] = (
     (
+        r"-eps-converted-to\.pdf' not found|[Ii]mage inclusion failed",
+        mark(
+            "This figure could not be converted. EPS files need Ghostscript and epstopdf; install "
+            "them, or save the figure as PDF."
+        ),
+    ),
+    (
         r"File `[^']+\.(?:sty|cls|def|fd|ldf|clo)' not found",
         mark(
             "This package or class is not installed. In TeX Live install it with “tlmgr install”; "

@@ -32,6 +32,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from .advice import advice_for
 from .errors import BuildError
 from .i18n import tr
 from .index import Document, SourceIndex, normalized
@@ -75,7 +76,8 @@ _DATASOURCE = re.compile(r"<bcf:datasource[^>]*>([^<]+)</bcf:datasource>")
 _GLOSSARY = re.compile(r"\\@newglossary\{[^}]*\}\{(\w+)\}\{(\w+)\}\{(\w+)\}")
 _INDEX_STYLE = re.compile(r"\\@istfilename\{([^}]*)\}")
 _WRITTEN = re.compile(r"^Output written on ", re.MULTILINE)
-_NOT_FOUND = re.compile(r"File `([^'\n]+)' not found")
+_FAILED_FILE = re.compile(r"File `([^'\n]+)' not found|inclusion failed for \"([^\"\n]+)\"")
+_BROKEN_PDF = re.compile(r"(?:\S*dvipdfmx:fatal: *(\S.*)|Error \d+ \(driver return code\).*)")
 _UNDEFINED_CITATION = re.compile(r"Citation [`'](.+?)' .*undefined")
 _NO_ENTRY = re.compile(r"didn't find a database entry for [\"'](.+?)[\"']")
 
@@ -198,7 +200,13 @@ class Builder:
         result.seconds = time.monotonic() - started
         return result
 
-    def run(self, command: Sequence[str | Path], cwd: Path, extra: Mapping[str, str]) -> int:
+    def run(
+        self,
+        command: Sequence[str | Path],
+        cwd: Path,
+        extra: Mapping[str, str],
+        on_output: Callable[[str], None],
+    ) -> int:
         """Run one program to its end; raises ``_Cancelled`` when the build was cancelled."""
         if self.cancelled:
             raise _Cancelled
@@ -213,7 +221,7 @@ class Builder:
         if self.cancelled:
             process.kill()
         try:
-            code = process.wait(self.on_output)
+            code = process.wait(on_output)
         finally:
             with self._lock:
                 self._process = None
@@ -239,6 +247,7 @@ class _Job:
         self.separate = self.output != self.base
         self.folder = self.output.relative_to(self.base).as_posix() if self.separate else ""
         self.steps: list[Step] = []
+        self.pdf_error = ""
         self.state: dict[str, str] = {}
         self.sources = SourceIndex()
         self.document: Document | None = None
@@ -324,9 +333,20 @@ class _Job:
         self.builder.on_output(f"$ {program} {' '.join(command[1:])}\n")
         started = time.monotonic()
         environment = {"max_print_line": "10000", "error_line": "254", "half_error_line": "238"}
-        code = self.builder.run(command, cwd or self.base, {**environment, **(extra or {})})
+        environment.update(extra or {})
+        code = self.builder.run(command, cwd or self.base, environment, self._listen)
         self.steps.append(Step(program, code, time.monotonic() - started))
         return code
+
+    def _listen(self, line: str) -> None:
+        """Pass on a line of output and keep why the PDF of XeLaTeX could not be finished.
+
+        Another program writes that PDF, and its message is not in the log.
+        """
+        match = _BROKEN_PDF.match(line)
+        if match and not self.pdf_error:
+            self.pdf_error = (match[1] or match[0]).strip()
+        self.builder.on_output(line)
 
     def _engine_options(self) -> list[str]:
         options = ["-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-recorder"]
@@ -340,6 +360,7 @@ class _Job:
         options = self._engine_options()
         if self.folder:
             options.append(f"-output-directory={self.folder}")
+        self.pdf_error = ""
         self._step(self.request.engine, [*options, self.root.name])
         return self._read_log()
 
@@ -352,6 +373,7 @@ class _Job:
             personal = Path.home() / ".latexmkrc"
             if personal.is_file():
                 options += ["-r", str(personal)]
+        self.pdf_error = ""
         self._step("latexmk", [*options, self.root.name])
         return self._read_log()
 
@@ -599,13 +621,15 @@ class _Job:
         return status.st_mtime_ns, status.st_size
 
     def _result(self, report: LogReport, before: tuple[int, int] | None) -> BuildResult:
-        problems = [self._located(problem) for problem in report.problems]
+        found = [*self._unfinished_pdf(), *report.problems]
+        problems = [self._located(problem) for problem in found]
         problems += self._news(self._tool_problems(), problems)
         stamp = self._pdf_stamp()
         failed = any(problem.severity is Severity.ERROR for problem in problems)
         fresh = stamp is not None and stamp != before
         if self.request.use_latexmk:
             fresh = stamp is not None and not (failed and stamp == before)
+        fresh = fresh and not self.pdf_error
         if not fresh:
             status = Status.FAILED
             if not failed:
@@ -623,15 +647,15 @@ class _Job:
         )
 
     def _located(self, problem: Problem) -> Problem:
-        """Point a missing file at the line that asks for it.
+        """Point a file that is missing or cannot be converted at the line that asks for it.
 
         LaTeX reports it without a line, or inside the package that needs the file.
         """
-        match = _NOT_FOUND.search(problem.message)
+        match = _FAILED_FILE.search(problem.message)
         inside = problem.path is not None and problem.path.is_relative_to(self.base)
         if match is None or (inside and problem.line):
             return problem
-        name = PurePosixPath(match[1])
+        name = PurePosixPath(match[1] or match[2])
         pattern = re.compile(rf"[{{,]\s*(?:{re.escape(str(name))}|{re.escape(name.stem)})\s*[,}}]")
         for path in self.document.files if self.document else ():
             masked = mask(self.sources.text(path) or "")
@@ -649,6 +673,13 @@ class _Job:
             for item in found
             if not ((match := _NO_ENTRY.search(item.message)) and match[1] in cited)
         ]
+
+    def _unfinished_pdf(self) -> list[Problem]:
+        if not self.pdf_error:
+            return []
+        message = tr("The PDF could not be finished: {reason}", reason=self.pdf_error)
+        advice = advice_for(self.pdf_error)
+        return [Problem(Severity.ERROR, message, self.root, 0, "XeLaTeX", advice=advice)]
 
     def _unexplained_failure(self) -> Problem:
         last = self.steps[-1] if self.steps else Step(self.request.engine, 0, 0)
