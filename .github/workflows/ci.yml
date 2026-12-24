@@ -62,9 +62,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            biber latexmk lmodern tex-gyre texlive-bibtex-extra texlive-fonts-recommended \
-            texlive-lang-portuguese texlive-latex-extra texlive-luatex texlive-plain-generic \
-            texlive-publishers texlive-science texlive-xetex
+            biber ghostscript latexmk lmodern tex-gyre texlive-bibtex-extra \
+            texlive-font-utils texlive-fonts-recommended texlive-lang-portuguese \
+            texlive-latex-extra texlive-luatex texlive-plain-generic texlive-publishers \
+            texlive-science texlive-xetex
       - name: Install
         run: |
           python -m pip install --require-hashes --requirement requirements.txt
