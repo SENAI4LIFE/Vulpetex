@@ -7,8 +7,8 @@ The LaTeX log mixes messages with the text being typeset. Two facts make it read
   parentheses tells which file a warning belongs to. Excerpts of the document are skipped,
   because the parentheses in them would break the count.
 
-TeX folds log lines at 79 characters unless told otherwise. The build raises that limit, but a
-distribution may ignore the request, so lines of exactly 79 characters are joined again.
+TeX folds log lines at 79 bytes unless told otherwise. The build raises that limit, but LuaLaTeX of
+MiKTeX has no such option, so folded lines are joined again.
 """
 
 from __future__ import annotations
@@ -84,19 +84,33 @@ def decode_log(data: bytes) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _is_full(line: str, following: str) -> bool:
+    """Tell whether TeX may have folded ``line`` because it had no room for ``following``.
+
+    LuaTeX sometimes writes one byte more, and it never splits a character, so a line also ends
+    before the width when the next character has more bytes than fit.
+    """
+    room = FOLD_WIDTH - len(line.encode("utf-8", "replace"))
+    size = len(following[:1].encode("utf-8", "replace"))
+    return room in (0, -1) or (size > 1 and 0 < room <= size)
+
+
 def _unfold(text: str) -> list[str]:
     """Join the lines TeX folded at ``FOLD_WIDTH``.
 
-    A log whose longest line has exactly that width was folded; a longer line proves it was not.
+    TeX never folds a few lines, such as the first one, and a line may have that width by chance.
+    A log is folded when more than twice as many lines end at the width as beyond it.
     """
     lines = text.split("\n")
-    if max((len(line.encode("utf-8", "replace")) for line in lines), default=0) != FOLD_WIDTH:
+    full = [_is_full(line, following) for line, following in zip(lines, [*lines[1:], ""], strict=True)]
+    beyond = sum(len(line.encode("utf-8", "replace")) > FOLD_WIDTH + 1 for line in lines)
+    if sum(full) <= 2 * beyond:
         return lines
     joined: list[str] = []
     pending = ""
-    for line in lines:
+    for line, is_full in zip(lines, full, strict=True):
         pending += line
-        if len(line.encode("utf-8", "replace")) != FOLD_WIDTH:
+        if not is_full:
             joined.append(pending)
             pending = ""
     if pending:

@@ -77,8 +77,10 @@ def tex(tmp_path: Path) -> FakeTex:
     return fake
 
 
-def compile_with(tex: FakeTex, programs: Sequence[str] = ALL, **options: object) -> object:
-    tools = Toolchain("TeX", {name: Path("/tex") / name for name in programs})
+def compile_with(
+    tex: FakeTex, programs: Sequence[str] = ALL, distribution: str = "TeX", **options: object
+) -> object:
+    tools = Toolchain(distribution, {name: Path("/tex") / name for name in programs})
     request = BuildRequest(tex.folder / "main.tex", **options)
     return Builder(tools, start=tex).build(request)
 
@@ -197,6 +199,16 @@ def test_a_silent_failure_is_explained(tex: FakeTex) -> None:
     assert result.status is Status.FAILED
     assert result.pdf is None
     assert "without producing a PDF" in result.problems[0].message
+
+
+@pytest.mark.parametrize(
+    ("engine", "is_known"), [("pdflatex", True), ("xelatex", True), ("lualatex", False)]
+)
+def test_miktex_gets_only_the_options_that_its_compilers_know(
+    tex: FakeTex, engine: str, is_known: bool
+) -> None:
+    compile_with(tex, distribution="MiKTeX 26.5", engine=engine, trusted=True)
+    assert ("-max-print-line=10000" in tex.commands[0]) is is_known
 
 
 def test_an_old_pdf_is_not_presented_as_the_result(tex: FakeTex) -> None:

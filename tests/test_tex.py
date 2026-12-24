@@ -163,6 +163,15 @@ def test_errors_point_at_their_lines(tools: Toolchain, folder: Path) -> None:
     assert ("main.tex", 2) in {(name, line) for name, line, _ in shown(missing.problems)}
 
 
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_long_message_is_read_whole(tools: Toolchain, folder: Path, engine: str) -> None:
+    labels = ["x" * shift + "é-ü-" * 30 for shift in range(4)]
+    source = document("\n".join(f"\\ref{{{label}}}" for label in labels))
+    result = compile_text(tools, folder, source, engine=engine, trusted=engine == "lualatex")
+    messages = {line: message for _, line, message in shown(result.problems)}
+    assert [label in messages[4 + number] for number, label in enumerate(labels)] == [True] * 4
+
+
 def test_an_endless_document_can_be_stopped(tools: Toolchain, folder: Path) -> None:
     (folder / "main.tex").write_text(document("\\loop\\iftrue\\repeat"))
     endless = builder(tools)

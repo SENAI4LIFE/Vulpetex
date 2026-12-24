@@ -316,7 +316,7 @@ class _Job:
 
     def _engine_options(self) -> list[str]:
         options = ["-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-recorder"]
-        if self.builder.toolchain.is_miktex:
+        if self.builder.toolchain.is_miktex and self.request.engine != "lualatex":
             options.append("-max-print-line=10000")
         if self.request.trusted:
             options.append("-shell-escape")

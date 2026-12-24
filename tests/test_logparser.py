@@ -127,6 +127,27 @@ def test_lines_folded_by_tex_are_joined() -> None:
     assert "does-not-fit-in-a-line" in problem.message
 
 
+@pytest.mark.parametrize("shift", range(6))
+def test_lines_folded_by_luatex_between_accents_are_joined(shift: int) -> None:
+    label = "x" * shift + "é-ü☃" * 30
+    first = "This is LuaHBTeX, Version 1.24.0 (MiKTeX 26.5)  (format=lualatex 2026.12.24)  24 DEC 2026"
+    folded, used = "", 0
+    for character in f"LaTeX Warning: Reference `{label}' on page 1 undefined on input line 3.":
+        size = len(character.encode())
+        if used >= 79 or (size > 1 and used + size >= 79):
+            folded, used = folded + "\n", 0
+        folded, used = folded + character, used + size
+    problem = parse_latex_log(f"{first}\n(./main.tex\n{folded}\n\n)", BASE).problems[0]
+    assert problem.line == 3
+    assert label in problem.message
+
+
+def test_a_line_with_the_width_of_a_fold_stays_whole_in_other_logs() -> None:
+    notice = "Package: " + "x" * 70
+    log = f"{'y' * 120}\n(./main.tex\n{notice}\nLaTeX Warning: Reference `a' undefined on input line 3.\n\n)"
+    assert [problem.line for problem in parse_latex_log(log, BASE).problems] == [3]
+
+
 def test_a_log_in_a_latin_encoding_is_read() -> None:
     assert "ação é ótima" in decode_log("ação é ótima, não?\r\n".encode("cp1252"))
     assert decode_log(b"a\r\nb") == "a\nb"
