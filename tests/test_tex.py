@@ -70,6 +70,8 @@ def shown(problems: list[Problem]) -> list[tuple[str, int, str]]:
 
 
 def test_every_template_compiles(tools: Toolchain, tmp_path: Path) -> None:
+    """MiKTeX installs missing packages here, and only one program at a time may do that."""
+
     def build(job: tuple[int, templates.Template, str]) -> tuple[str, BuildResult]:
         number, template, language = job
         folder = tmp_path / f"{number} {template.folder.name} {language}"
@@ -83,7 +85,7 @@ def test_every_template_compiles(tools: Toolchain, tmp_path: Path) -> None:
         for number, template in enumerate(templates.available())
         for language in (template.languages or ("en", "pt_BR"))
     ]
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(1 if tools.is_miktex else 4) as pool:
         results = list(pool.map(build, jobs))
     assert len(results) == 15
     for name, result in results:

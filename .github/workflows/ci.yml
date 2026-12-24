@@ -96,8 +96,8 @@ jobs:
           done
           programs="$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64"
           "$programs/initexmf" --enable-installer "--set-config-value=[MPM]AutoInstall=t"
-          "$programs/mpm" --update-db
-          "$programs/mpm" --install=latexmk --install=biber-windows-x64
+          "$programs/miktex" packages update-package-database
+          "$programs/miktex" packages install latexmk
           ls "$programs" | grep --ignore-case "latex\|biber\|bibtex\|makeindex"
       - name: Install
         run: |
@@ -105,8 +105,10 @@ jobs:
           python -m pip install --no-deps --editable .
       - name: Let MiKTeX install the packages of the documents
         continue-on-error: true
+        shell: pwsh
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Test
+        shell: pwsh
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Show the logs of MiKTeX
         if: failure()
