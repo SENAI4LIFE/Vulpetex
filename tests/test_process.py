@@ -75,16 +75,19 @@ def test_a_program_that_does_not_exist_raises(tmp_path: Path) -> None:
     assert process.capture([tmp_path / "nothing"], tmp_path, 1) == ""
 
 
-def test_a_packaged_program_restores_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_packaged_program_restores_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "_MEIPASS", "/bundle", raising=False)
-    monkeypatch.setenv("PATH", os.pathsep.join(["/bundle", "/usr/bin"]))
-    monkeypatch.setenv("LD_LIBRARY_PATH", "/bundle")
+    bundle, folder = str(tmp_path / "bundle"), str(tmp_path)
+    monkeypatch.setattr(sys, "_MEIPASS", bundle, raising=False)
+    monkeypatch.setenv("PATH", os.pathsep.join([bundle, folder]))
+    monkeypatch.setenv("LD_LIBRARY_PATH", bundle)
     monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/original")
     assert process.child_environment()["LD_LIBRARY_PATH"] == "/original"
     monkeypatch.delenv("LD_LIBRARY_PATH_ORIG")
     assert "LD_LIBRARY_PATH" not in process.child_environment()
-    assert process.child_environment()["PATH"] == "/usr/bin"
+    assert process.child_environment()["PATH"] == folder
 
 
 def make_programs(folder: Path, *names: str) -> None:
