@@ -3,6 +3,9 @@
 The reader follows BibTeX itself: braces are counted even after a backslash, field names and
 entry types ignore case, and text between entries is a comment. A malformed entry is reported
 and skipped up to the next line that starts with ``@``, so one mistake does not hide the rest.
+
+A value that never closes is searched to the end of the text. After ``MAX_UNCLOSED`` of them only
+the next ``SHORT_REACH`` characters count, or a damaged file would take minutes.
 """
 
 from __future__ import annotations
@@ -43,10 +46,13 @@ ENTRY_FIELDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "misc": (("author", "title", "year"), ("howpublished", "url", "note")),
 }
 
+MAX_UNCLOSED = 50
+SHORT_REACH = 10_000
+
 _ENTRY = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
 _FIELD_NAME = re.compile(r"\s*([^\s=,{}()\"#%']+)\s*=\s*")
 _BARE_VALUE = re.compile(r"[^\s,#{}()\"]+")
-_AND = re.compile(r"\s+and\s+", re.IGNORECASE)
+_AND = re.compile(r"[{}]|\s+and\s+", re.IGNORECASE)
 _YEAR = re.compile(r"\d{4}")
 _KEY_FORBIDDEN = re.compile(r"[\s,{}()\"#%'=\\~]")
 
@@ -108,6 +114,7 @@ class _Reader:
         self.text = text
         self.lines = LineMap(text)
         self.strings = dict(MONTHS)
+        self.unclosed = 0
         self.result = Bibliography()
 
     def read(self) -> Bibliography:
@@ -137,7 +144,8 @@ class _Reader:
         while start < len(self.text) and self.text[start].isspace():
             start += 1
         end = start
-        while end < len(self.text) and self.text[end] not in ",{}()\n\"":
+        stops = ',{}\n"' + ("()" if closer == ")" else "")
+        while end < len(self.text) and self.text[end] not in stops:
             end += 1
         key = self.text[start:end].rstrip()
         if not key or "=" in key:
@@ -204,19 +212,24 @@ class _Reader:
 
     def _closing(self, opening: int) -> int:
         depth = 0
-        for match in re.compile(r"[{}]").finditer(self.text, opening):
+        for match in re.compile(r"[{}]").finditer(self.text, opening, self._reach(opening)):
             depth += 1 if match[0] == "{" else -1
             if depth == 0:
                 return match.start()
+        self.unclosed += 1
         raise _Malformed(tr("A brace is not closed."), opening)
 
     def _closing_quote(self, opening: int) -> int:
         depth = 0
-        for match in re.compile(r'[{}"]').finditer(self.text, opening + 1):
+        for match in re.compile(r'[{}"]').finditer(self.text, opening + 1, self._reach(opening)):
             if match[0] == '"' and depth == 0:
                 return match.start()
             depth += {"{": 1, "}": -1}.get(match[0], 0)
+        self.unclosed += 1
         raise _Malformed(tr("A quotation mark is not closed."), opening)
+
+    def _reach(self, opening: int) -> int:
+        return len(self.text) if self.unclosed < MAX_UNCLOSED else opening + SHORT_REACH
 
 
 def parse(text: str) -> Bibliography:
@@ -227,12 +240,22 @@ def parse(text: str) -> Bibliography:
 def surnames(names: str) -> list[str]:
     """Return the surnames in a BibTeX name list, in order, as readable text."""
     found = []
-    for name in _AND.split(names.strip()):
-        if not name:
-            continue
+    for name in _split_names(names.strip()):
         surname = name.split(",")[0] if "," in name else _last_word(name)
         found.append(to_plain(surname))
     return [name for name in found if name]
+
+
+def _split_names(names: str) -> list[str]:
+    """Split at each ``and`` outside braces, which keep the name of an institution whole."""
+    found, depth, start = [], 0, 0
+    for match in _AND.finditer(names):
+        if match[0] in "{}":
+            depth += 1 if match[0] == "{" else -1
+        elif depth <= 0:
+            found.append(names[start : match.start()])
+            start = match.end()
+    return [name for name in [*found, names[start:]] if name]
 
 
 def _last_word(name: str) -> str:

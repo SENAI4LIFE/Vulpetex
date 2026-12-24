@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from vulpetex import bibtex
@@ -40,6 +42,22 @@ def test_entries_are_read_as_bibtex_does() -> None:
     assert SOURCE[slice(*article.span)].endswith(")")
 
 
+def test_a_key_may_have_parentheses() -> None:
+    """The DOI of an article is a common key."""
+    found = bibtex.parse("@article{10.1016/S0140-6736(20)30183-5,\n title = {A}}\n@book(b(1), x=1)")
+    assert [entry.key for entry in found.entries] == ["10.1016/S0140-6736(20)30183-5"]
+    assert [defect.line for defect in found.defects] == [3]
+
+
+def test_thousands_of_open_entries_are_read_quickly() -> None:
+    started = time.monotonic()
+    source = "\n".join(f"@book{{b{number}, title = {{x" for number in range(8000))
+    found = bibtex.parse(source + "\n@book{last, title = {y}}")
+    assert [entry.key for entry in found.entries] == ["last"]
+    assert len(found.defects) == 8000
+    assert time.monotonic() - started < 5
+
+
 @pytest.mark.parametrize(
     ("source", "keys", "line"),
     [
@@ -60,8 +78,8 @@ def test_one_mistake_does_not_hide_the_other_entries(
 
 
 def test_names_are_shortened() -> None:
-    names = "Knuth, Donald E. and Leslie Lamport and {ABNT Inc.} and Ana Maria da Silva"
-    assert bibtex.surnames(names) == ["Knuth", "Lamport", "ABNT Inc.", "Silva"]
+    names = "Knuth, Donald E. and Leslie Lamport and {Barnes and Noble} and Ana Maria da Silva"
+    assert bibtex.surnames(names) == ["Knuth", "Lamport", "Barnes and Noble", "Silva"]
 
 
 def test_keys_are_suggested_without_repeating() -> None:
