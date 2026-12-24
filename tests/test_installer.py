@@ -302,21 +302,18 @@ def test_the_real_distribution() -> None:
 
 @pytest.mark.installation
 @pytest.mark.skipif(not process.WINDOWS, reason="only MiKTeX installs packages by itself")
-@pytest.mark.parametrize(
-    ("unreachable", "status"),
-    [({"pdflatex", "miktex"}, Status.FAILED), ({"pdflatex"}, Status.SUCCESS)],
-)
-def test_a_server_of_miktex_that_does_not_answer(
-    tmp_path: Path, unreachable: set[str], status: Status
-) -> None:
-    tools = toolchain.detect()
+@pytest.mark.parametrize(("cut", "status"), [(99, Status.FAILED), (1, Status.SUCCESS)])
+def test_a_server_of_miktex_that_does_not_answer(tmp_path: Path, cut: int, status: Status) -> None:
+    """Cut the server of the first ``cut`` programs, which fails as one without the package."""
+    tools, names = toolchain.detect(), []
     settings = tools.programs["pdflatex"].with_name("initexmf.exe")
 
     def use(server: str) -> None:
         subprocess.run([settings, f"--set-config-value=[MPM]RemoteRepository={server}"], check=True)
 
     def start(command: Sequence, folder: Path, extra: Mapping[str, str]) -> Process:
-        use(NOBODY if Path(command[0]).stem in unreachable else ANYBODY)
+        names.append(Path(command[0]).stem)
+        use(NOBODY if len(names) <= cut else ANYBODY)
         return Process(command, folder, extra)
 
     main = tmp_path / "main.tex"
@@ -326,7 +323,8 @@ def test_a_server_of_miktex_that_does_not_answer(
         result = builder.build(BuildRequest(main, install_packages=True))
     finally:
         use(ANYBODY)
-    print(*result.problems, sep="\n")
+    print(names, *result.problems, sep="\n")
     assert result.status is status
+    assert names[:2] == ["pdflatex", "miktex"]
     is_told = any("could not be installed" in problem.message for problem in result.problems)
     assert is_told == (status is Status.FAILED)

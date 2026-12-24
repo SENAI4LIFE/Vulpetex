@@ -152,26 +152,18 @@ def test_only_files_that_latex_does_not_find_are_absent() -> None:
     assert TexLive(Path("/tex")).absent(names, Path("/work"), run) == {"caption.sty"}
 
 
-def test_miktex_installs_from_another_server_what_its_compiler_could_not() -> None:
-    miktex = MikTex(Path("/tex"))
-    refusal = "Unfortunately, the package lipsum could not be installed.\n"
-    assert miktex.wanted(f"{refusal}Please check the log file:\n") == {"lipsum"}
-    run = FakeManager(("lipsum", 1, "no answer"), ("lipsum", 0, ""))
-    assert miktex.provide({"lipsum.sty"}, {"lipsum", "--repository=x"}, run)
-    assert run.commands == [[MIKTEX_MANAGER, "packages", "install", "lipsum"]] * 2
-    assert not miktex.provide({"lipsum.sty"}, {"lipsum"}, run)
-    assert not miktex.provide(set(), {"caption"}, run)
+def test_miktex_gets_a_new_list_of_packages_once_for_each_file() -> None:
+    miktex, run = MikTex(Path("/tex")), FakeManager(("packages", 1, "no answer"))
+    assert miktex.provide({"lipsum.sty"}, set(), run)
+    assert run.commands == [[MIKTEX_MANAGER, "packages", "update-package-database"]] * 2
+    assert not miktex.provide({"lipsum.sty", "notes.txt"}, set(), run)
     assert len(run.commands) == 2
 
 
-def test_miktex_gets_a_new_list_when_no_package_has_the_file() -> None:
-    miktex = MikTex(Path("/tex"))
-    run = FakeManager()
-    assert miktex.provide({"new.sty"}, set(), run)
-    assert run.commands == [[MIKTEX_MANAGER, "packages", "update-package-database"]]
-    offline = FakeManager(*[("packages", 1, "no network")] * 9)
-    assert not miktex.provide({"other.sty"}, set(), offline)
-    assert len(offline.commands) == packages.MIKTEX_ATTEMPTS
+def test_compiling_again_is_useless_without_a_server_of_miktex() -> None:
+    run = FakeManager(*[("packages", 1, "no network")] * 9)
+    assert not MikTex(Path("/tex")).provide({"lipsum.sty"}, set(), run)
+    assert len(run.commands) == packages.MIKTEX_ATTEMPTS
 
 
 def test_the_programs_of_miktex_are_recognized(tmp_path: Path) -> None:

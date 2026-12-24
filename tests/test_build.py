@@ -17,10 +17,11 @@ from vulpetex.build import (
     output_directory,
 )
 from vulpetex.errors import BuildError
-from vulpetex.packages import MIKTEX_MANAGER, MikTex, TexLive
+from vulpetex.packages import MIKTEX_ATTEMPTS, MIKTEX_MANAGER, MikTex, TexLive
 from vulpetex.toolchain import Toolchain
 
 ALL = ("pdflatex", "xelatex", "lualatex", "latexmk", "bibtex", "biber", "makeindex")
+UPDATE = "update-package-database"
 Behaviour = Callable[[Path, int], str]
 
 
@@ -54,7 +55,9 @@ class FakeTex:
         log = self.behaviours.get(name, lambda _folder, _run: "")(self.output, runs)
         if name in ("pdflatex", "xelatex", "latexmk"):
             (self.output / "main.log").write_text(log, "utf-8")
-        on_output(log if name in ("tlmgr", "kpsewhich") else self.printed)
+        is_shown = name in ("kpsewhich", "tlmgr", MIKTEX_MANAGER)
+        for line in (log if is_shown else self.printed).splitlines(keepends=True):
+            on_output(line)
         return self.code if name in ("tlmgr", MIKTEX_MANAGER) else 0
 
     def kill(self) -> None:
@@ -354,10 +357,10 @@ def test_a_file_that_another_program_locks_ends_the_build(
 
 @pytest.fixture
 def incomplete(tex: FakeTex) -> FakeTex:
-    """Return programs that lack a package until ``tlmgr`` installs it."""
+    """Return programs that lack a package until the package manager makes it available."""
 
     def engine(folder: Path, number: int) -> str:
-        installed = any("install" in command for command in tex.commands)
+        installed = any(command[-1] in ("booktabs", UPDATE) for command in tex.commands)
         missing = "! LaTeX Error: File `booktabs.sty' not found.\n"
         return typeset()(folder, number) if installed else missing
 
@@ -419,18 +422,20 @@ def test_packages_that_cannot_be_installed_are_explained(incomplete: FakeTex) ->
     assert incomplete.programs.count("pdflatex") == 1
 
 
-def test_miktex_compiles_again_after_a_package_that_it_could_not_install(tex: FakeTex) -> None:
-    def engine(folder: Path, number: int) -> str:
-        tex.printed = "" if number > 1 else "the package booktabs could not be installed.\n"
-        missing = "! LaTeX Error: File `booktabs.sty' not found.\n"
-        return typeset()(folder, number) if number > 1 else missing
-
-    tex.behaviours["pdflatex"] = engine
+@pytest.mark.parametrize(("code", "status"), [(0, Status.SUCCESS), (1, Status.FAILED)])
+def test_miktex_has_a_second_chance_to_install_a_package(
+    incomplete: FakeTex, code: int, status: Status
+) -> None:
+    printed = "security risk: running with elevated privileges\n\nSorry, but: no server\n"
+    incomplete.behaviours[MIKTEX_MANAGER] = lambda _folder, _number: printed
+    incomplete.code = code
     options = {"distribution": "MiKTeX 26.5", "install_packages": True}
-    result = compile_with(tex, packages=MikTex(Path("/tex")), **options)
-    assert result.status is Status.SUCCESS
-    assert tex.programs == ["pdflatex", MIKTEX_MANAGER, "pdflatex"]
-    assert tex.commands[1][1:] == ["packages", "install", "booktabs"]
+    result = compile_with(incomplete, packages=MikTex(Path("/tex")), **options)
+    assert result.status is status
+    after = [MIKTEX_MANAGER] * MIKTEX_ATTEMPTS if code else [MIKTEX_MANAGER, "pdflatex"]
+    assert incomplete.programs == ["pdflatex", *after]
+    told = [item.message for item in result.problems if item.source == "MiKTeX"]
+    assert told == ["The missing packages could not be installed: Sorry, but: no server"] * code
 
 
 def test_a_missing_program_is_installed(tex: FakeTex, tmp_path: Path) -> None:
