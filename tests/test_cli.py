@@ -1,0 +1,74 @@
+"""Tests for the command line, with a small program in the place of the compiler."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from functools import partial
+from pathlib import Path
+
+import pytest
+
+import vulpetex
+from vulpetex import cli
+from vulpetex.build import Builder
+from vulpetex.process import Process
+from vulpetex.toolchain import Toolchain
+
+ENGINE = '''"""Write a log and, when the source allows it, a PDF."""
+import pathlib, sys
+source = pathlib.Path(sys.argv[-1])
+folder = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("-output-directory="))
+name = pathlib.Path(folder) / source.stem
+failed = "\\\\oops" in source.read_text()
+error = f"{source}:3: Undefined control sequence.\\nl.3 \\\\oops\\n" if failed else ""
+name.with_suffix(".log").write_text(f"This is pdfTeX\\n({source}\\n{error})\\n")
+name.with_suffix(".pdf").write_bytes(b"%PDF-1.4")
+sys.exit(failed)
+'''
+
+
+@pytest.fixture
+def document(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    script = tmp_path / "engine.py"
+    script.write_text(ENGINE)
+
+    def start(command: Sequence, cwd: Path, extra: Mapping[str, str]) -> Process:
+        return Process([sys.executable, script, *command[1:]], cwd, extra)
+
+    tools = Toolchain("TeX", {"pdflatex": Path("/tex/pdflatex")})
+    monkeypatch.setattr(cli, "detect", lambda _folder: tools)
+    monkeypatch.setattr(cli, "Builder", partial(Builder, start=start))
+    folder = tmp_path / "work"
+    folder.mkdir()
+    (folder / "main.tex").write_text("\\documentclass{article}\n\\begin{document}\nx\n")
+    return folder / "main.tex"
+
+
+def test_a_build_prints_the_pdf(document: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for path in (document, document.parent):
+        assert cli.main(["--build", str(path)]) == 0
+        assert capsys.readouterr().out.strip() == str(document.parent / "build" / "main.pdf")
+
+
+def test_a_build_with_errors_fails(document: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    document.write_text("\\documentclass{article}\n\\begin{document}\n\\oops\n")
+    assert cli.main(["--build", str(document)]) == 1
+    assert "main.tex:3: error: " in capsys.readouterr().out
+
+
+def test_usage_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--build", str(tmp_path / "no.tex")]) == 2
+    assert "does not exist" in capsys.readouterr().err
+    assert cli.main(["--build", str(tmp_path)]) == 2
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["--no-such-option"])
+    assert raised.value.code == 2
+
+
+def test_the_version_needs_no_display() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "vulpetex", "--version"], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == f"vulpetex {vulpetex.__version__}"

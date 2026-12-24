@@ -38,6 +38,12 @@ Homepage = "https://github.com/SENAI4LIFE/Vulpetex"
 Source = "https://github.com/SENAI4LIFE/Vulpetex"
 Issues = "https://github.com/SENAI4LIFE/Vulpetex/issues"
 
+[project.scripts]
+vulpetex = "vulpetex.cli:main"
+
+[project.gui-scripts]
+vulpetexw = "vulpetex.cli:main"
+
 [tool.hatch.version]
 path = "vulpetex/__init__.py"
 
