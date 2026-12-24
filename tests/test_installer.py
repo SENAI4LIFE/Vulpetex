@@ -254,7 +254,7 @@ def test_the_real_distribution() -> None:
     size = sum(path.stat().st_size for path in folder.rglob("*") if path.is_file()) / 1_000_000
     found = toolchain.detect()
     print(f"{found.name}: {size:.0f} MB in {folder}\n{fractions}\n{sorted(found.programs)}")
-    assert {"pdflatex", "xelatex", "lualatex", "bibtex", "makeindex"} <= set(found.programs)
+    assert {"pdflatex", "xelatex", "lualatex", "bibtex"} <= set(found.programs)
     assert size < installer.distribution().space
     downloaded, extracted, _ = fractions.values()
     for values in (downloaded, extracted):

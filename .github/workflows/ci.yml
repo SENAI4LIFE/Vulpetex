@@ -96,6 +96,11 @@ jobs:
       - name: Install TeX as the program does
         continue-on-error: true
         run: python -m pytest -m installation --capture=no tests/test_installer.py
+      - name: Install Ghostscript, which TinyTeX does not have
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ghostscript
       - name: Install latexmk, which MiKTeX has apart
         if: runner.os == 'Windows'
         run: '"$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64/miktex" packages install latexmk'
