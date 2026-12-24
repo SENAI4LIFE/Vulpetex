@@ -10,6 +10,7 @@ page number is shown, so a new compilation does not make the view blink.
 from __future__ import annotations
 
 import math
+import time
 from bisect import bisect_right
 from collections import OrderedDict
 from pathlib import Path
@@ -18,7 +19,6 @@ from PySide6.QtCore import (
     QBuffer,
     QByteArray,
     QEvent,
-    QModelIndex,
     QPoint,
     QPointF,
     QRect,
@@ -57,6 +57,7 @@ ZOOM_STEPS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 
 MAX_IMAGE_PIXELS = 24_000_000
 MAX_CACHED_PIXELS = 48_000_000
 MAX_WAITING = 4
+SEARCH_SECONDS = 0.02
 WORDS_AROUND_CLICK = 60
 FLASH_MS = 1600
 _GAP = 12
@@ -87,9 +88,6 @@ class _Loaded:
     def dispose(self) -> None:
         for item in (self.search, self.renderer, self.links, self.document, self.buffer):
             item.deleteLater()
-
-    def result_count(self) -> int:
-        return self.search.rowCount(QModelIndex())
 
     def nearest_text(self, page: int, point: QPointF) -> QPointF:
         """Return the closest place with text, so a selection may start in a margin."""
@@ -138,11 +136,16 @@ class PdfView(QAbstractScrollArea):
         self._selected: dict[int, list[QRectF]] = {}
         self._selected_text = ""
         self._pressed_link: tuple[int, QPointF] | None = None
-        self._result = -1
-        self._shown_page = 0
+        self._searched = ""
+        self._found: dict[int, int] = {}
+        self._unsearched: list[int] = []
+        self._result: tuple[int, int] | None = None
+        self._goes_to_result = False
         self._wheel = WheelSteps()
         self._flash = QTimer(self, singleShot=True, interval=FLASH_MS)
         self._flash.timeout.connect(self._clear_boxes)
+        self._searching = QTimer(self, interval=0)
+        self._searching.timeout.connect(self._search_more)
         self.verticalScrollBar().valueChanged.connect(self._scrolled)
 
     @property
@@ -176,6 +179,7 @@ class PdfView(QAbstractScrollArea):
         self.path = path
         self._layout()
         self._go_to_place(*place)
+        self._start_search()
         self.viewport().update()
         self._scrolled()
 
@@ -183,6 +187,7 @@ class PdfView(QAbstractScrollArea):
         self.path = None
         self._replace(None, keep=False)
         self._layout()
+        self._start_search()
         self.viewport().update()
         self.page_changed.emit(0, 0)
 
@@ -190,15 +195,13 @@ class PdfView(QAbstractScrollArea):
         self._forget_images()
         if not keep:
             self._stale = {}
+            self._result = None
+        self._goes_to_result = False
         old, self._loaded = self._loaded, loaded
         self._boxes = []
         self._clear_selection()
-        self._result = -1
         if loaded:
             loaded.renderer.pageRendered.connect(self._rendered)
-            loaded.search.countChanged.connect(self._results_arrived)
-            if old:
-                loaded.search.setSearchString(old.search.searchString())
         if old:
             old.dispose()
 
@@ -335,10 +338,7 @@ class PdfView(QAbstractScrollArea):
         self._go_to_place(*place)
 
     def _scrolled(self) -> None:
-        page = self.current_page()
-        if page != self._shown_page or not page:
-            self._shown_page = page
-        self.page_changed.emit(page, self.page_count)
+        self.page_changed.emit(self.current_page(), self.page_count)
         self.viewport().update()
 
     def _request(self, page: int, size: QSizeF) -> None:
@@ -412,17 +412,11 @@ class PdfView(QAbstractScrollArea):
             )
 
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
-        search = self._loaded.search
-        current = search.resultAtIndex(self._result) if self._result >= 0 else None
-        for result in search.resultsOnPage(page) if search.searchString() else ():
-            is_current = (
-                current is not None
-                and current.page() == page
-                and current.location() == result.location()
-            )
+        results = self._loaded.search.resultsOnPage(page) if self._found.get(page) else ()
+        for index, result in enumerate(results):
+            color = QColor("#FFB066" if (page, index) == self._result else "#FFE58A")
             for area in result.rectangles():
-                color = "#FFB066" if is_current else "#FFE58A"
-                painter.fillRect(on_screen(area), QColor(color))
+                painter.fillRect(on_screen(area), color)
         for area in self._selected.get(page, ()):
             painter.fillRect(on_screen(area), QColor("#B9D6F5"))
         for box in self._boxes:
@@ -436,16 +430,27 @@ class PdfView(QAbstractScrollArea):
         if not boxes or not 1 <= boxes[0].page <= len(self._tops):
             return
         self._boxes = boxes
-        top = min(box.y for box in boxes)
-        bottom = max(box.y + box.height for box in boxes)
-        scale, start = self._scale(), self._tops[boxes[0].page - 1]
-        bar = self.verticalScrollBar()
-        height = self.viewport().height()
-        above, below = start + top * scale, start + bottom * scale
-        if above < bar.value() + 30 or below > bar.value() + height - 30:
-            bar.setValue(round(above - height / 3))
+        page = boxes[0].page
+        shown = [box for box in boxes if box.page == page]
+        corner = QPointF(min(box.x for box in shown), min(box.y for box in shown))
+        end = QPointF(
+            max(box.x + box.width for box in shown), max(box.y + box.height for box in shown)
+        )
+        self._reveal(page - 1, QRectF(corner, end))
         self._flash.start()
         self.viewport().update()
+
+    def _reveal(self, page: int, area: QRectF) -> None:
+        """Scroll until ``area`` of ``page``, counted from 0, or the start of it is visible."""
+        corner = self._page_rect(page).topLeft() + area.topLeft() * self._scale()
+        end = corner + QPointF(area.width(), area.height()) * self._scale()
+        size = self.viewport().size()
+        for bar, first, last, visible in (
+            (self.verticalScrollBar(), corner.y(), end.y(), size.height()),
+            (self.horizontalScrollBar(), corner.x(), end.x(), size.width()),
+        ):
+            if first < 30 or (last > visible - 30 and first > visible / 3):
+                bar.setValue(round(bar.value() + first - visible / 3))
 
     def _clear_boxes(self) -> None:
         self._boxes = []
@@ -556,41 +561,59 @@ class PdfView(QAbstractScrollArea):
             QGuiApplication.clipboard().setText(self._selected_text)
 
     def search(self, text: str) -> None:
-        """Look for ``text`` in the whole document; the results arrive a little later."""
-        self._result = -1
-        if self._loaded:
-            self._loaded.search.setSearchString(text)
-        self._results_arrived()
+        """Look for ``text`` and go to the first result from the page on the screen on."""
+        self._searched = text
+        self._result = None
+        self._goes_to_result = True
+        self._start_search()
 
-    def _results_arrived(self) -> None:
-        if self._result < 0 and self._loaded and self._loaded.result_count():
-            self.step_result(1)
-            return
+    def _start_search(self) -> None:
+        """Search every page, a few at a time, so the window keeps answering."""
+        if self._loaded:
+            self._loaded.search.setSearchString(self._searched)
+        pages = range(self.page_count if self._searched else 0)
+        first = max(self.current_page() - 1, 0)
+        self._unsearched = [*pages[first:], *pages[:first]]
+        self._found = {}
+        self._searching.start()
+
+    def _search_more(self) -> None:
+        end = time.monotonic() + SEARCH_SECONDS
+        while self._unsearched and time.monotonic() < end:
+            page = self._unsearched.pop(0)
+            self._found[page] = len(self._loaded.search.resultsOnPage(page))
+            if self._found[page] and self._goes_to_result:
+                self._show_result(page, 0)
+        if not self._unsearched:
+            self._searching.stop()
         self._tell_results()
         self.viewport().update()
 
     def _tell_results(self) -> None:
-        count = self._loaded.result_count() if self._loaded else 0
-        self.results_changed.emit(self._result + 1, count)
+        """Tell the number of the current result, or 0 when it is not known, and the total."""
+        number = 0
+        if self._result and self._result[1] < self._found.get(self._result[0], 0):
+            before = (count for page, count in self._found.items() if page < self._result[0])
+            number = sum(before) + self._result[1] + 1
+        self.results_changed.emit(number, sum(self._found.values()))
 
     def step_result(self, step: int) -> None:
-        """Go to the next or the previous result; the first one is the closest to the view."""
-        count = self._loaded.result_count() if self._loaded else 0
-        if not count:
+        """Go to the next or the previous result; after the last one comes the first."""
+        if not any(self._found.values()):
             return
-        search = self._loaded.search
-        if self._result < 0:
-            page = self.current_page() - 1
-            following = (n for n in range(count) if search.resultAtIndex(n).page() >= page)
-            self._result = next(following, 0)
-        else:
-            self._result = (self._result + step) % count
-        result = search.resultAtIndex(self._result)
-        top = self._tops[result.page()] + result.location().y() * self._scale()
-        bar, height = self.verticalScrollBar(), self.viewport().height()
-        if not bar.value() + 20 < top < bar.value() + height - 40:
-            bar.setValue(round(top - height / 3))
+        results = self._loaded.search.resultsOnPage
+        page, index = self._result or (self.current_page() - 1, -1)
+        index += step
+        while not 0 <= index < len(results(page)):
+            page = (page + step) % self.page_count
+            index = 0 if step > 0 else len(results(page)) - 1
+        self._show_result(page, index)
         self._tell_results()
+
+    def _show_result(self, page: int, index: int) -> None:
+        self._result = page, index
+        self._goes_to_result = False
+        self._reveal(page, self._loaded.search.resultsOnPage(page)[index].rectangles()[0])
         self.viewport().update()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:

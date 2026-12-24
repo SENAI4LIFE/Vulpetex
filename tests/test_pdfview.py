@@ -210,8 +210,50 @@ def test_search_goes_through_the_results(
     assert view.current_page() == 3
     view.step_result(1)
     assert counts[-1] == (1, 2)
+    view.step_result(-1)
+    assert counts[-1] == (2, 2)
     view.search("")
     wait(lambda: counts[-1] == (0, 0))
+
+
+def test_the_search_starts_at_the_page_on_the_screen(
+    view: PdfView, pdf: Path, wait: Callable[..., None]
+) -> None:
+    view.open(pdf)
+    view.go_to_page(2)
+    counts = []
+    view.results_changed.connect(lambda number, total: counts.append((number, total)))
+    view.search("beta")
+    wait(lambda: counts and counts[-1] == (2, 2))
+    assert view.current_page() == 3
+
+
+def test_a_new_compilation_keeps_the_place_of_a_searched_pdf(
+    view: PdfView, pdf: Path, pdf_bytes: Callable[..., bytes], wait: Callable[..., None]
+) -> None:
+    view.open(pdf)
+    counts = []
+    view.results_changed.connect(lambda number, total: counts.append((number, total)))
+    view.search("beta")
+    wait(lambda: counts and counts[-1] == (1, 2))
+    view.go_to_page(2)
+    place = view.verticalScrollBar().value()
+    pdf.write_bytes(pdf_bytes([*PAGES, "beta"]))
+    view.open(pdf)
+    wait(lambda: counts[-1] == (1, 3))
+    assert view.verticalScrollBar().value() == place
+
+
+def test_a_result_beside_the_screen_is_scrolled_into_view(
+    view: PdfView, pdf: Path, pdf_bytes: Callable[..., bytes], wait: Callable[..., None]
+) -> None:
+    pdf.write_bytes(pdf_bytes([" " * 90 + "beta"]))
+    view.open(pdf)
+    view.set_zoom(4.0)
+    view.horizontalScrollBar().setValue(0)
+    view.search("beta")
+    wait(lambda: view._result)
+    assert view.horizontalScrollBar().value() > 400
 
 
 def test_synctex_boxes_are_scrolled_into_view(view: PdfView, pdf: Path) -> None:

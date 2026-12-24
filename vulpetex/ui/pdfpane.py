@@ -150,7 +150,10 @@ class PdfPane(QWidget):
         self.view.setFocus()
 
     def _show_count(self, number: int, total: int) -> None:
-        shown = tr("{number} of {total}", number=number, total=total) if total else tr("No results")
+        if number:
+            shown = tr("{number} of {total}", number=number, total=total)
+        else:
+            shown = tr("{total} found", total=total) if total else tr("No results")
         self.count.setText(shown if self.field.text() else "")
 
     def _open_outside(self) -> None:
