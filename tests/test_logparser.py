@@ -107,6 +107,17 @@ def test_an_error_of_the_engine_itself_is_reported() -> None:
     assert "lmodern" in problem.advice
 
 
+def test_notices_for_the_author_of_a_package_are_left_out() -> None:
+    notice = (
+        "\nPackage babel Warning: Name 'brazil' is deprecated. Use 'brazilian' instead.\n"
+        "(babel)                Reported on input line 4330.\n)"
+    )
+    installed = f"(./main.tex (/usr/share/texlive/babel.sty{notice})"
+    assert parse_latex_log(installed, BASE).problems == []
+    own = parse_latex_log(f"(./main.tex (./mine.sty{notice})", BASE).problems
+    assert [(item.path, item.line) for item in own] == [(BASE / "mine.sty", 4330)]
+
+
 def test_lines_folded_by_tex_are_joined() -> None:
     message = "LaTeX Warning: Citation `a-very-long-key-that-does-not-fit-in-a-line-of-the-log' "
     message += "on page 1 undefined on input line 21."

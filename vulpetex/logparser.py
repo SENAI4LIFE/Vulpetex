@@ -189,6 +189,11 @@ class _LogReader:
         return ""
 
     def _warning(self, origin: str, text: str) -> None:
+        """Read a warning with its continuation lines.
+
+        What an installed class or package says about deprecated names is meant for its author.
+        The document cannot change it, so it is not reported as a problem.
+        """
         parts = [text.strip()]
         while self.position < len(self.lines):
             match = _CONTINUATION.match(self.lines[self.position])
@@ -201,13 +206,16 @@ class _LogReader:
             self.report.wants_rerun = True
         if any(summary in message for summary in _SUMMARIES):
             return
+        path = self._current()
+        if "deprecated" in message and path and not path.is_relative_to(self.base):
+            return
         found = _ON_LINE.search(message)
         line = int(found["line"]) if found else 0
         if found:
             message = message[: found.start()].rstrip(" .") + "."
         name = re.sub(r"^(Package|Class|Module|Library)\s+", "", origin.strip())
         shown = message if name.startswith("LaTeX") else f"{name}: {message}"
-        self._add(Severity.WARNING, shown, self._current(), line, "")
+        self._add(Severity.WARNING, shown, path, line, "")
 
     def _box(self, line: str, match: re.Match[str]) -> None:
         excerpt: list[str] = []
