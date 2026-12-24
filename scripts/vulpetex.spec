@@ -8,6 +8,7 @@ OpenGL and the translations to other languages. The licenses of Qt and Python re
 to travel with the program, so the folder ``licenses`` holds them.
 """
 
+import re
 import sys
 import sysconfig
 from pathlib import Path
@@ -40,11 +41,39 @@ def is_used(name: str) -> bool:
     return path.name != "opengl32sw.dll" and (not is_translation or path.stem == "qtbase_pt_BR")
 
 
+def version_information() -> object:
+    """Return what Windows shows in the properties of the program and in the Task Manager."""
+    if sys.platform != "win32":
+        return None
+    from PyInstaller.utils.win32 import versioninfo
+
+    source = (ROOT / "vulpetex" / "__init__.py").read_text("utf-8")
+    version = re.search(r'^__version__ = "(.+)"$', source, re.MULTILINE)[1]
+    numbers = (*map(int, version.split(".")), 0)
+    texts = {
+        "FileDescription": "Vulpetex",
+        "FileVersion": version,
+        "LegalCopyright": "Vulpetex contributors, MIT license",
+        "OriginalFilename": "Vulpetex.exe",
+        "ProductName": "Vulpetex",
+        "ProductVersion": version,
+    }
+    strings = [versioninfo.StringStruct(name, text) for name, text in texts.items()]
+    return versioninfo.VSVersionInfo(
+        ffi=versioninfo.FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[
+            versioninfo.StringFileInfo([versioninfo.StringTable("040904B0", strings)]),
+            versioninfo.VarFileInfo([versioninfo.VarStruct("Translation", [0x0409, 0x04B0])]),
+        ],
+    )
+
+
 program = EXE(
     PYZ(analysis.pure),
     analysis.scripts,
     name="Vulpetex",
     icon=str(ROOT / "assets" / "vulpetex.ico"),
+    version=version_information(),
     console=False,
     exclude_binaries=True,
 )
