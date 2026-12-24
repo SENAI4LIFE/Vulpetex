@@ -11,6 +11,7 @@ the layout and the rules of the project; the [README](README.md) says what the p
 | Install                     | `python -m pip install -e ".[dev,package]"`                    |
 | Test                        | `python -m pytest`                                             |
 | Test with a real TeX        | `python -m pytest -m tex`                                      |
+| Test the real installation  | `python -m pytest -m installation`, which changes the computer |
 | Lint                        | `ruff check .`                                                 |
 | Run                         | `python -m vulpetex PATH`                                      |
 | Compile without a window    | `python -m vulpetex --build PATH`                              |
@@ -22,7 +23,9 @@ the layout and the rules of the project; the [README](README.md) says what the p
 
 Run test and lint before every commit; both must pass. Run the tests marked `tex` after changing
 `build.py`, `packages.py`, `logparser.py`, `synctex.py`, `vocabulary.py`, `symbols.py` or a
-template. They need the TeX packages listed in `.github/workflows/ci.yml`.
+template. They need the TeX packages listed in `.github/workflows/ci.yml`. After changing
+`installer.py`, `packages.py` or `toolchain.py`, start the CI workflow by hand (*Run workflow*): it
+installs MiKTeX and TinyTeX and runs the same tests with them.
 
 ## Layout
 

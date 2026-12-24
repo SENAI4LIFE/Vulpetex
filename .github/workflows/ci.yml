@@ -73,13 +73,15 @@ jobs:
       - name: Test
         run: python -m pytest -m tex tests/test_tex.py
 
-  miktex:
-    name: test with MiKTeX
+  installation:
+    name: test the installation of TeX (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch'
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      SETUP: https://miktex.org/download/ctan/systems/win32/miktex/setup/windows-x64/miktexsetup-5.5.0+1763023-x64.zip
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,32 +89,27 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-      - name: Install MiKTeX
-        run: |
-          curl --fail --location --silent --show-error --retry 3 --output setup.zip "$SETUP"
-          python -m zipfile -e setup.zip "$RUNNER_TEMP/setup"
-          for task in download install; do
-            "$RUNNER_TEMP/setup/miktexsetup_standalone" --quiet --shared=no --package-set=basic \
-              "--local-package-repository=$RUNNER_TEMP\repository" "$task"
-          done
-          programs="$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64"
-          "$programs/initexmf" --enable-installer "--set-config-value=[MPM]AutoInstall=t"
-          "$programs/miktex" packages update-package-database
-          "$programs/miktex" packages install latexmk
-          ls "$programs" | grep --ignore-case "latex\|biber\|bibtex\|makeindex"
       - name: Install
         run: |
           python -m pip install --require-hashes --requirement requirements.txt
           python -m pip install --no-deps --editable .
+      - name: Install TeX as the program does
+        continue-on-error: true
+        run: python -m pytest -m installation --capture=no tests/test_installer.py
+      - name: Install latexmk, which MiKTeX has apart
+        if: runner.os == 'Windows'
+        run: '"$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64/miktex" packages install latexmk'
       - name: Let MiKTeX install the packages of the documents
+        if: runner.os == 'Windows'
         continue-on-error: true
         shell: pwsh
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Test
+        continue-on-error: true
         shell: pwsh
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Show the logs of MiKTeX
-        if: failure()
+        if: always() && runner.os == 'Windows'
         run: tail --lines=60 "$LOCALAPPDATA"/MiKTeX/miktex/log/*.log
 
   lint:

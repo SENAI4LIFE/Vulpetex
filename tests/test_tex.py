@@ -1,7 +1,7 @@
 """Tests with a real TeX distribution. They run only with ``pytest -m tex``.
 
 They need the packages that the templates and the completion list use, which a complete
-installation of TeX Live or MiKTeX has.
+installation of TeX Live or MiKTeX has. A distribution of the user installs them meanwhile.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def document(body: str, preamble: str = "") -> str:
 def compile_text(tools: Toolchain, folder: Path, source: str, **options: object) -> BuildResult:
     root = folder / "main.tex"
     root.write_text(source, encoding="utf-8")
-    return builder(tools).build(BuildRequest(root, **options))
+    return builder(tools).build(BuildRequest(root, install_packages=True, **options))
 
 
 def shown(problems: list[Problem]) -> list[tuple[str, int, str]]:
@@ -70,7 +70,7 @@ def shown(problems: list[Problem]) -> list[tuple[str, int, str]]:
 
 
 def test_every_template_compiles(tools: Toolchain, tmp_path: Path) -> None:
-    """MiKTeX installs missing packages here, and only one program at a time may do that."""
+    """Missing packages are installed here, and only one program at a time may do that."""
 
     def build(job: tuple[int, templates.Template, str]) -> tuple[str, BuildResult]:
         number, template, language = job
@@ -85,7 +85,7 @@ def test_every_template_compiles(tools: Toolchain, tmp_path: Path) -> None:
         for number, template in enumerate(templates.available())
         for language in (template.languages or ("en", "pt_BR"))
     ]
-    with ThreadPoolExecutor(1 if tools.is_miktex else 4) as pool:
+    with ThreadPoolExecutor(1 if tools.is_miktex or tools.packages else 4) as pool:
         results = list(pool.map(build, jobs))
     assert len(results) == 15
     for name, result in results:
@@ -150,7 +150,7 @@ def test_every_file_name_may_have_accents(tools: Toolchain, folder: Path, progra
         source = document(included + "\\printbibliography", preamble)
     root = folder / "Relatório técnico.tex"
     root.write_text(source, encoding="utf-8")
-    result = builder(tools).build(BuildRequest(root))
+    result = builder(tools).build(BuildRequest(root, install_packages=True))
     assert (result.status, shown(result.problems)) == (Status.SUCCESS, [])
     assert "Knuth" in root.with_name("build").joinpath("Relatório técnico.bbl").read_text("utf-8")
     links = SyncTex.load(result.pdf, folder)

@@ -236,3 +236,28 @@ def test_each_system_gets_its_distribution(monkeypatch: pytest.MonkeyPatch) -> N
         monkeypatch.setattr(platform, "system", lambda name=system: name)
         monkeypatch.setattr(platform, "machine", lambda name=machine: name)
         assert installer.distribution() is expected
+
+
+@pytest.mark.installation
+def test_the_real_distribution() -> None:
+    """Change the computer that runs it: what other projects publish and print may change too."""
+    fractions: dict[str, list[float]] = {}
+
+    def advance(fraction: float | None) -> None:
+        if fraction is not None:
+            fractions[list(fractions)[-1]].append(fraction)
+
+    Installer(
+        lambda step: fractions.setdefault(step, []), lambda line: print(line, end=""), advance
+    ).install()
+    folder = toolchain.personal_folder()
+    size = sum(path.stat().st_size for path in folder.rglob("*") if path.is_file()) / 1_000_000
+    found = toolchain.detect()
+    print(f"{found.name}: {size:.0f} MB in {folder}\n{fractions}\n{sorted(found.programs)}")
+    assert {"pdflatex", "xelatex", "lualatex", "bibtex", "makeindex"} <= set(found.programs)
+    assert size < installer.distribution().space
+    downloaded, extracted, _ = fractions.values()
+    for values in (downloaded, extracted):
+        assert values == sorted(values)
+        assert len(values) > 9
+        assert values[-1] > 0.9
