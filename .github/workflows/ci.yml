@@ -72,6 +72,43 @@ jobs:
       - name: Test
         run: python -m pytest -m tex tests/test_tex.py
 
+  miktex:
+    name: test with MiKTeX
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      SETUP: https://miktex.org/download/ctan/systems/win32/miktex/setup/windows-x64/miktexsetup-5.5.0+1763023-x64.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install MiKTeX
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --output setup.zip "$SETUP"
+          unzip -q setup.zip -d "$RUNNER_TEMP/setup"
+          for task in download install; do
+            "$RUNNER_TEMP/setup/miktexsetup_standalone" --quiet --shared=no --package-set=basic \
+              "--local-package-repository=$RUNNER_TEMP\repository" "$task"
+          done
+          programs="$LOCALAPPDATA/Programs/MiKTeX/miktex/bin/x64"
+          "$programs/initexmf" "--set-config-value=[MPM]AutoInstall=t"
+          "$programs/mpm" --update-db
+          "$programs/mpm" --install=latexmk --install=biber-windows-x64
+          ls "$programs" | grep --ignore-case "latex\|biber\|bibtex\|makeindex"
+      - name: Install
+        run: |
+          python -m pip install --require-hashes --requirement requirements.txt
+          python -m pip install --no-deps --editable .
+      - name: Let MiKTeX install the packages of the documents
+        continue-on-error: true
+        run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
+      - name: Test
+        run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
