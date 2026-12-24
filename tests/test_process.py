@@ -152,6 +152,15 @@ def test_the_folder_of_a_whole_distribution_may_be_chosen(
     assert found.programs["pdflatex"].parent == tmp_path / "tex" / inside
 
 
+def test_miktex_is_recognized_when_its_compiler_takes_too_long_to_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_programs(tmp_path, "pdflatex", "miktex")
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(toolchain, "capture", lambda *_: "")
+    assert toolchain.detect(str(tmp_path)).is_miktex
+
+
 def test_programs_in_the_current_folder_are_not_used(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

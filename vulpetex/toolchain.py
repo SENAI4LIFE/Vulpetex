@@ -120,4 +120,6 @@ def detect(preferred: str = "") -> Toolchain:
         return Toolchain("", programs)
     output = capture([engine, "--version"], engine.parent, VERSION_TIMEOUT_SECONDS)
     match = _DISTRIBUTION.search(output)
-    return Toolchain(match[1] if match else "TeX", programs, manager_for(engine))
+    manager = manager_for(engine)
+    unknown = "MiKTeX" if isinstance(manager, MikTex) else "TeX"
+    return Toolchain(match[1] if match else unknown, programs, manager)
