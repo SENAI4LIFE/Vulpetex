@@ -73,7 +73,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -88,9 +88,15 @@ jobs:
           path: packages
           merge-multiple: true
           skip-decompress: true
-      - name: Publish the packages
+      - name: Check that both packages can be extracted
+        working-directory: packages
         run: |
-          ls -l packages
+          unzip -tq Vulpetex-windows-x64.zip
+          tar --list --gzip --file Vulpetex-linux-x64.tar.gz | tail --lines=1
+          ls -l
+      - name: Publish the packages
+        if: github.ref_type == 'tag'
+        run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" packages/*
           else
