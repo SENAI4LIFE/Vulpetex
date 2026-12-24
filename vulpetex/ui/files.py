@@ -117,7 +117,7 @@ class FilesPanel(Panel):
         self._shown: list[tuple[Path, bool]] = []
         self._main: Path | None = None
         self.tree.itemActivated.connect(self._activated)
-        self.tree.itemClicked.connect(self._activated)
+        self.tree.itemClicked.connect(self._clicked)
         self.tree.customContextMenuRequested.connect(self._open_menu)
         self.tree.moved.connect(self.move_requested)
         self.tree.added.connect(self.add_requested)
@@ -212,6 +212,11 @@ class FilesPanel(Panel):
 
     def _create(self, is_folder: bool) -> None:
         self.create_requested.emit(self._target_folder(), is_folder)
+
+    def _clicked(self, item: QTreeWidgetItem) -> None:
+        """Open a text at once; a file for another program waits for a double click."""
+        if is_edited(Path(item.data(0, _PATH))):
+            self._activated(item)
 
     def _activated(self, item: QTreeWidgetItem) -> None:
         if not item.data(0, _IS_FOLDER):

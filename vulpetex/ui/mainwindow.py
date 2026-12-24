@@ -36,9 +36,11 @@ from ..build import ENGINES, BuildResult, Status
 from ..errors import DocumentError, ProjectError, VulpetexError
 from ..formatting import align_columns, tidy
 from ..i18n import plural, tr
+from ..index import GRAPHICS_SUFFIXES
 from ..problems import Severity
 from ..project import Project, folder_of
-from ..structure import CITATION_COMMANDS, REFERENCE_COMMANDS
+from ..refactor import resolve
+from ..structure import CITATION_COMMANDS, GRAPHICS_COMMANDS, REFERENCE_COMMANDS
 from ..synctex import refine
 from ..vocabulary import environment_snippet
 from . import desktop, theme
@@ -810,11 +812,15 @@ class MainWindow(QMainWindow):
                 self.area.open(found[1], found[0].line)
                 return
         else:
-            for suffix in ("", ".tex", ".bib", ".sty", ".cls"):
-                path = document.root.parent / f"{name}{suffix}"
-                if path.is_file():
-                    self.open_file(path)
-                    return
+            is_image = command.rstrip("*") in GRAPHICS_COMMANDS
+            suffixes = GRAPHICS_SUFFIXES if is_image else (".tex", ".bib", ".sty", ".cls")
+            folders = tuple(document.graphics_folders) if is_image else ()
+            base, editor = document.root.parent, self.area.current()
+            nearby = editor.path.parent if editor else base
+            path, _ = resolve(name, suffixes, folders, base, nearby)
+            if path is not None:
+                self.open_file(path)
+                return
         self.tell(tr("“{name}” was not found.", name=name))
 
     def show_side_panel(self, index: int, *, toggles: bool = False) -> None:

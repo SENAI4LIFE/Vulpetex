@@ -84,7 +84,7 @@ def move_edits(
         for mention, suffixes, folders in _paths_in(found, graphics):
             if mention.command in ("import", "subimport") or "\\" in mention.name:
                 continue
-            target, origin = _resolve(mention.name, suffixes, folders, base, path.parent)
+            target, origin = resolve(mention.name, suffixes, folders, base, path.parent)
             if target is None or not (target == old or target.is_relative_to(old)):
                 continue
             moved = new if target == old else new / target.relative_to(old)
@@ -108,7 +108,7 @@ def _paths_in(
     yield from ((mention, (), ()) for mention in found.listings)
 
 
-def _resolve(
+def resolve(
     name: str, suffixes: tuple[str, ...], folders: tuple[str, ...], base: Path, nearby: Path
 ) -> tuple[Path | None, Path]:
     """Return the file or folder behind ``name`` and the folder it was found from."""

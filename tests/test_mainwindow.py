@@ -398,6 +398,23 @@ def test_a_file_that_is_renamed_keeps_its_extension(
     assert (project / "text.v2" / "2. Results.tex").is_file()
 
 
+def test_one_click_opens_only_texts(
+    window: MainWindow, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = []
+    monkeypatch.setattr(window, "open_file", None)
+    window.files_panel.opened.disconnect()
+    window.files_panel.opened.connect(opened.append)
+    tree = window.files_panel.tree
+    for path in (project / "figures" / "plot.png", project / "refs.bib"):
+        window.files_panel.select(path)
+        tree.itemClicked.emit(tree.currentItem(), 0)
+    assert opened == [project / "refs.bib"]
+    window.files_panel.select(project / "figures" / "plot.png")
+    tree.itemActivated.emit(tree.currentItem(), 0)
+    assert opened[1:] == [project / "figures" / "plot.png"]
+
+
 def test_deleting_sends_to_the_trash_and_closes_the_tab(
     window: MainWindow, project: Path, answer: Answers, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -594,6 +611,16 @@ def test_definitions_are_opened(window: MainWindow, project: Path) -> None:
     assert window.area.current().path == project / "chapters" / "one.tex"
     window.go_to_definition("ref", "unknown")
     assert "unknown" in window.state.text()
+
+
+def test_an_image_is_found_as_latex_finds_it(
+    window: MainWindow, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = []
+    monkeypatch.setattr(desktop, "open_path", opened.append)
+    window.go_to_definition("includegraphics", "plot")
+    window.go_to_definition("includegraphics", "plot.png")
+    assert opened == [project / "figures" / "plot.png"] * 2
 
 
 def test_replacing_in_files_changes_open_and_closed_ones(
