@@ -1,11 +1,12 @@
 """Installing the LaTeX packages that a document uses and the computer does not have.
 
-MiKTeX does this while it compiles, when it is asked to. TeX Live has the program ``tlmgr``, which
-needs no administrator when the distribution belongs to the user, as TinyTeX does. A TeX Live that
-came with the system is left to the package manager of that system.
+MiKTeX does this while it compiles, when it is asked to, and needs help only when that fails. TeX
+Live has the program ``tlmgr``, which needs no administrator when the distribution belongs to the
+user, as TinyTeX does. A TeX Live that came with the system is left to the package manager of that
+system.
 
-The names come from a document that may be hostile. Only plain names of support files are accepted,
-and only packages of the TeX Live repository that contain one of them are installed.
+The names come from a document that may be hostile. Only plain names of support files and packages
+are accepted, and only packages of the repository of the distribution are installed.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from .process import WINDOWS
 
 Run = Callable[[Sequence[str | Path], Path], tuple[int, str]]
 
+MIKTEX_MANAGER = "miktex.exe" if WINDOWS else "miktex"
+MIKTEX_ATTEMPTS = 3
 ARCHIVE = "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/{year}/tlnet-final"
 PROGRAMS = ("bibtex", "biber", "latexmk", "makeindex")
 SUPPORT_SUFFIXES = (
@@ -49,6 +52,7 @@ _MISSING_PROGRAMS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
 _UNKNOWN_HYPHENATION = re.compile(
     r"No hyphenation patterns were preloaded for\s+(?:\(babel\)\s+)?the language [`']([A-Za-z]+)"
 )
+_REFUSED = re.compile(r"the package (\S+) could not be installed")
 _INSTALLED = re.compile(r"^\[\d+/\d+, .*\] install: ([\w.-]+)", re.MULTILINE)
 _OLD_RELEASE = re.compile(r"Local TeX Live \((\d{4})\) is older than remote repository")
 _OLD_MANAGER = "tlmgr itself needs to be updated"
@@ -75,8 +79,52 @@ def missing_packages(log: str) -> set[str]:
     return packages
 
 
+def refused_packages(output: str) -> set[str]:
+    """Return the packages that a compiler of MiKTeX says it could not install."""
+    return set(_REFUSED.findall(output))
+
+
 def is_support_file(name: str) -> bool:
     return bool(_PLAIN_NAME.fullmatch(name)) and name.lower().endswith(SUPPORT_SUFFIXES)
+
+
+class MikTex:
+    """The package manager of MiKTeX, for what its compilers could not install.
+
+    They take each package from a server chosen at that moment, give up after the first failure,
+    and know only a list of packages that may be old. Another server is chosen here each time.
+    Every name is tried once while the program runs, because the compilers go on trying.
+    """
+
+    def __init__(self, programs: Path) -> None:
+        self.programs = programs
+        self._tried: set[str] = set()
+
+    def program(self, _name: str, _run: Run) -> Path | None:
+        """Return nothing: what the basic MiKTeX lacks also needs Perl."""
+        return None
+
+    def absent(self, _names: Iterable[str], _folder: Path, _run: Run) -> set[str]:
+        """Return nothing: the compiler installs the packages it finds missing one after another."""
+        return set()
+
+    def wanted(self, output: str) -> set[str]:
+        """Return the packages to install, from the output of a compilation."""
+        return refused_packages(output)
+
+    def provide(self, files: Iterable[str], packages: Iterable[str], run: Run) -> bool:
+        """Install ``packages`` or, when none is known to have ``files``, get a new list of them.
+
+        Return whether compiling again may give another result.
+        """
+        missing = {name for name in files if is_support_file(name)} - self._tried
+        if not missing:
+            return False
+        chosen = {name for name in packages if _PLAIN_NAME.fullmatch(name)} - self._tried
+        self._tried |= missing | chosen
+        action = ["install", *sorted(chosen)] if chosen else ["update-package-database"]
+        command = [self.programs / MIKTEX_MANAGER, "packages", *action]
+        return any(not run(command, self.programs)[0] for _ in range(MIKTEX_ATTEMPTS))
 
 
 class TexLive:
@@ -107,6 +155,10 @@ class TexLive:
         _, output = run([self.programs / "kpsewhich", *wanted], folder)
         found = {line.strip().rpartition("/")[2] for line in output.splitlines()}
         return set(wanted) - found
+
+    def wanted(self, output: str) -> set[str]:
+        """Return the packages to install, from the output of a compilation."""
+        return missing_packages(output)
 
     def provide(self, files: Iterable[str], packages: Iterable[str], run: Run) -> bool:
         """Install the packages that have ``files``, and ``packages``; return whether any came."""
@@ -175,9 +227,11 @@ def _choose(files: set[str], output: str) -> set[str]:
     }
 
 
-def manager_for(engine: Path) -> TexLive | None:
-    """Return the package manager of the distribution of ``engine`` when the user owns it."""
+def manager_for(engine: Path) -> MikTex | TexLive | None:
+    """Return the package manager of the distribution of ``engine``, if the user may use it."""
     programs = engine.resolve().parent
+    if (programs / MIKTEX_MANAGER).is_file():
+        return MikTex(programs)
     data = programs.parent.parent / "tlpkg"
     is_complete = (data / "texlive.tlpdb").is_file() and (programs / "tlmgr").is_file()
     return TexLive(programs) if is_complete and not WINDOWS and os.access(data, os.W_OK) else None

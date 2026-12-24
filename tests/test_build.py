@@ -17,7 +17,7 @@ from vulpetex.build import (
     output_directory,
 )
 from vulpetex.errors import BuildError
-from vulpetex.packages import TexLive
+from vulpetex.packages import MIKTEX_MANAGER, MikTex, TexLive
 from vulpetex.toolchain import Toolchain
 
 ALL = ("pdflatex", "xelatex", "lualatex", "latexmk", "bibtex", "biber", "makeindex")
@@ -55,7 +55,7 @@ class FakeTex:
         if name in ("pdflatex", "xelatex", "latexmk"):
             (self.output / "main.log").write_text(log, "utf-8")
         on_output(log if name in ("tlmgr", "kpsewhich") else self.printed)
-        return self.code if name == "tlmgr" else 0
+        return self.code if name in ("tlmgr", MIKTEX_MANAGER) else 0
 
     def kill(self) -> None:
         self.killed.set()
@@ -84,7 +84,7 @@ def compile_with(
     tex: FakeTex,
     programs: Sequence[str] = ALL,
     distribution: str = "TeX",
-    packages: TexLive | None = None,
+    packages: MikTex | TexLive | None = None,
     **options: object,
 ) -> object:
     tools = Toolchain(distribution, {name: Path("/tex") / name for name in programs}, packages)
@@ -417,6 +417,20 @@ def test_packages_that_cannot_be_installed_are_explained(incomplete: FakeTex) ->
     assert result.status is Status.FAILED
     assert any("installed: tlmgr: no network" in item.message for item in result.problems)
     assert incomplete.programs.count("pdflatex") == 1
+
+
+def test_miktex_compiles_again_after_a_package_that_it_could_not_install(tex: FakeTex) -> None:
+    def engine(folder: Path, number: int) -> str:
+        tex.printed = "" if number > 1 else "the package booktabs could not be installed.\n"
+        missing = "! LaTeX Error: File `booktabs.sty' not found.\n"
+        return typeset()(folder, number) if number > 1 else missing
+
+    tex.behaviours["pdflatex"] = engine
+    options = {"distribution": "MiKTeX 26.5", "install_packages": True}
+    result = compile_with(tex, packages=MikTex(Path("/tex")), **options)
+    assert result.status is Status.SUCCESS
+    assert tex.programs == ["pdflatex", MIKTEX_MANAGER, "pdflatex"]
+    assert tex.commands[1][1:] == ["packages", "install", "booktabs"]
 
 
 def test_a_missing_program_is_installed(tex: FakeTex, tmp_path: Path) -> None:

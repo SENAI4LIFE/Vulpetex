@@ -7,8 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from vulpetex import packages, process
-from vulpetex.packages import TexLive, manager_for, missing_files, missing_packages
+from vulpetex import packages
+from vulpetex.packages import (
+    MIKTEX_MANAGER,
+    MikTex,
+    TexLive,
+    manager_for,
+    missing_files,
+    missing_packages,
+)
+from vulpetex.process import WINDOWS
 
 FOUND = """tlmgr: package repository https://mirror.ctan.org/systems/texlive/tlnet (verified)
 abntex2:
@@ -144,7 +152,34 @@ def test_only_files_that_latex_does_not_find_are_absent() -> None:
     assert TexLive(Path("/tex")).absent(names, Path("/work"), run) == {"caption.sty"}
 
 
-@pytest.mark.skipif(process.WINDOWS, reason="MiKTeX has its own installer")
+def test_miktex_installs_from_another_server_what_its_compiler_could_not() -> None:
+    miktex = MikTex(Path("/tex"))
+    refusal = "Unfortunately, the package lipsum could not be installed.\n"
+    assert miktex.wanted(f"{refusal}Please check the log file:\n") == {"lipsum"}
+    run = FakeManager(("lipsum", 1, "no answer"), ("lipsum", 0, ""))
+    assert miktex.provide({"lipsum.sty"}, {"lipsum", "--repository=x"}, run)
+    assert run.commands == [[MIKTEX_MANAGER, "packages", "install", "lipsum"]] * 2
+    assert not miktex.provide({"lipsum.sty"}, {"lipsum"}, run)
+    assert not miktex.provide(set(), {"caption"}, run)
+    assert len(run.commands) == 2
+
+
+def test_miktex_gets_a_new_list_when_no_package_has_the_file() -> None:
+    miktex = MikTex(Path("/tex"))
+    run = FakeManager()
+    assert miktex.provide({"new.sty"}, set(), run)
+    assert run.commands == [[MIKTEX_MANAGER, "packages", "update-package-database"]]
+    offline = FakeManager(*[("packages", 1, "no network")] * 9)
+    assert not miktex.provide({"other.sty"}, set(), offline)
+    assert len(offline.commands) == packages.MIKTEX_ATTEMPTS
+
+
+def test_the_programs_of_miktex_are_recognized(tmp_path: Path) -> None:
+    (tmp_path / MIKTEX_MANAGER).touch()
+    assert isinstance(manager_for(tmp_path / "pdflatex"), MikTex)
+
+
+@pytest.mark.skipif(WINDOWS, reason="only MiKTeX is managed on Windows")
 def test_only_a_distribution_of_the_user_is_managed(tmp_path: Path) -> None:
     programs = tmp_path / "bin" / "x86_64-linux"
     programs.mkdir(parents=True)

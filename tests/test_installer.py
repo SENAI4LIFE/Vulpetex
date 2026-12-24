@@ -16,12 +16,14 @@ from types import SimpleNamespace
 import pytest
 
 from vulpetex import installer, process, toolchain
+from vulpetex.build import Builder, BuildRequest, Status
 from vulpetex.errors import InstallError
 from vulpetex.installer import MIKTEX, TINYTEX, Installer
-from vulpetex.process import Cancelled
+from vulpetex.process import Cancelled, Process
 
 SUFFIX = ".exe" if process.WINDOWS else ""
 NAME = "TinyTeX-1-linux-x86_64-v2026.12.tar.xz"
+NOBODY = {"MIKTEX_REPOSITORY": "https://localhost:9/"}
 
 
 @pytest.fixture
@@ -261,3 +263,26 @@ def test_the_real_distribution() -> None:
         assert values == sorted(values)
         assert len(values) > 9
         assert values[-1] > 0.9
+
+
+@pytest.mark.installation
+@pytest.mark.skipif(not process.WINDOWS, reason="only MiKTeX installs packages by itself")
+@pytest.mark.parametrize(
+    ("unreachable", "status"),
+    [({"pdflatex", "miktex"}, Status.FAILED), ({"pdflatex"}, Status.SUCCESS)],
+)
+def test_a_server_of_miktex_that_does_not_answer(
+    tmp_path: Path, unreachable: set[str], status: Status
+) -> None:
+    def start(command: Sequence, folder: Path, extra: Mapping[str, str]) -> Process:
+        is_cut = Path(command[0]).stem in unreachable
+        return Process(command, folder, {**extra, **NOBODY} if is_cut else extra)
+
+    main = tmp_path / "main.tex"
+    main.write_text("\\documentclass{article}\\usepackage{lipsum}\\begin{document}a\\end{document}")
+    builder = Builder(toolchain.detect(), on_output=lambda line: print(line, end=""), start=start)
+    result = builder.build(BuildRequest(main, install_packages=True))
+    print(*result.problems, sep="\n")
+    assert result.status is status
+    is_told = any("could not be installed" in problem.message for problem in result.problems)
+    assert is_told == (status is Status.FAILED)

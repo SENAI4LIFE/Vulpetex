@@ -47,7 +47,7 @@ from .logparser import (
     parse_index_log,
     parse_latex_log,
 )
-from .packages import missing_files, missing_packages
+from .packages import missing_files, refused_packages
 from .problems import Problem, Severity
 from .process import WINDOWS, Cancelled, Process, Runner
 from .toolchain import Toolchain
@@ -233,6 +233,7 @@ class _Job:
         self.packages = builder.toolchain.packages if request.install_packages else None
         self.pdf_error = ""
         self.package_error = ""
+        self.refusals = ""
         self.state: dict[str, str] = {}
         self.sources = SourceIndex()
         self.document: Document | None = None
@@ -299,6 +300,7 @@ class _Job:
         return self._result(report, before)
 
     def _compile(self) -> LogReport:
+        self.refusals = ""
         return self._latexmk() if self.request.use_latexmk else self._passes()
 
     def _install_missing(self) -> bool:
@@ -314,7 +316,8 @@ class _Job:
         if files and self.document is not None:
             named = {f"{name}.sty" for name in self.document.packages}
             files |= self.packages.absent(named, self.base, self._manage_packages)
-        return self.packages.provide(files, missing_packages(log), self._manage_packages)
+        packages = self.packages.wanted(f"{log}\n{self.refusals}")
+        return self.packages.provide(files, packages, self._manage_packages)
 
     def _manage_packages(self, command: Sequence[str | Path], folder: Path) -> tuple[int, str]:
         """Run a program of the package manager; return its exit code and its output."""
@@ -327,7 +330,7 @@ class _Job:
         self.builder.on_step(tr("missing packages"))
         self.builder.on_output(f"$ {name} {' '.join(str(part) for part in command[1:])}\n")
         code = self.builder.run(command, folder, {}, listen)
-        if name == "tlmgr":
+        if name != "kpsewhich":
             reason = next((line.strip() for line in lines if line.strip()), str(code))
             self.package_error = reason if code else ""
         return code, "".join(lines)
@@ -365,13 +368,16 @@ class _Job:
         return code
 
     def _listen(self, line: str) -> None:
-        """Pass on a line of output and keep why the PDF of XeLaTeX could not be finished.
+        """Pass on a line of output and keep what is not in the log.
 
-        Another program writes that PDF, and its message is not in the log.
+        It is why the PDF of XeLaTeX could not be finished, which another program writes, and
+        which packages MiKTeX could not install.
         """
         match = _BROKEN_PDF.match(line)
         if match and not self.pdf_error:
             self.pdf_error = (match[1] or match[0]).strip()
+        if refused_packages(line):
+            self.refusals += line
         self.builder.on_output(line)
 
     def _engine_options(self) -> list[str]:

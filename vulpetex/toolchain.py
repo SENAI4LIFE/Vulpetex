@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .packages import TexLive, manager_for
+from .packages import MikTex, TexLive, manager_for
 from .process import WINDOWS, capture
 
 PROGRAMS = ("pdflatex", "xelatex", "lualatex", "latexmk", "bibtex", "biber", "makeindex")
@@ -29,12 +29,12 @@ _DISTRIBUTION = re.compile(r"\(((?:TeX Live|MiKTeX|Web2C)[^)\n]*)\)")
 class Toolchain:
     """The programs found; ``name`` is what ``--version`` reports, such as ``TeX Live 2026``.
 
-    ``packages`` installs LaTeX packages, where Vulpetex has to do that.
+    ``packages`` installs LaTeX packages, where Vulpetex can do that.
     """
 
     name: str = ""
     programs: Mapping[str, Path] = field(default_factory=dict)
-    packages: TexLive | None = None
+    packages: MikTex | TexLive | None = None
 
     @property
     def is_miktex(self) -> bool:
