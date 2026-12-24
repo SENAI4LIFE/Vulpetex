@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Vulpetex">
+  <rect width="256" height="256" rx="56" fill="#D9480F"/>
+  <g transform="translate(-14 -17) scale(1.11)">
+    <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round" d="M56 52 104 88Q128 80 152 88L200 52 206 134 163 170 142 204Q128 216 114 204L93 170 50 134Z"/>
+    <path fill="#D9480F" d="M69 77 90 93 71 114Z M187 77 166 93 185 114Z"/>
+    <path fill="none" stroke="#D9480F" stroke-width="13" stroke-linecap="round" d="M88 126 106 146 M168 126 150 146"/>
+    <path fill="#D9480F" stroke="#D9480F" stroke-width="8" stroke-linejoin="round" d="M118 186H138L128 198Z"/>
+  </g>
+</svg>

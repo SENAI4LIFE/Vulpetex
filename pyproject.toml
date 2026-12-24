@@ -8,7 +8,7 @@ description = "Desktop editor that writes, compiles and organizes LaTeX document
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "MIT"
-license-files = ["LICENSE", "vulpetex/assets/dictionaries/LICENSE_*.txt"]
+license-files = ["LICENSE", "vulpetex/assets/icons-LICENSE.txt", "vulpetex/assets/dictionaries/LICENSE_*.txt"]
 authors = [{ name = "SENAI4LIFE" }]
 keywords = ["latex", "tex", "editor", "pdf", "bibtex", "synctex"]
 classifiers = [
@@ -27,7 +27,7 @@ classifiers = [
   "Programming Language :: Python :: 3.15",
   "Topic :: Text Processing :: Markup :: LaTeX",
 ]
-dependencies = []
+dependencies = ["PySide6-Essentials==6.12.1"]
 dynamic = ["version"]
 
 [project.optional-dependencies]
