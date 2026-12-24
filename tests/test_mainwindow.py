@@ -20,7 +20,9 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
     QLabel,
+    QProxyStyle,
     QPushButton,
+    QStyle,
 )
 
 from vulpetex import i18n, settings
@@ -652,6 +654,31 @@ def test_a_zip_round_trip_keeps_the_sources(
     window.files.import_zip()
     assert window.workspace.project.folder == (tmp_path / "copy").resolve()
     assert (tmp_path / "copy" / "chapters" / "one.tex").read_text("utf-8") == CHAPTER
+
+
+def test_a_symbol_is_inserted_once_where_one_click_opens_files(
+    window: MainWindow, wait: Callable[..., None]
+) -> None:
+    class OneClick(QProxyStyle):
+        def styleHint(self, hint: QStyle.StyleHint, *others: object) -> int:
+            if hint == QStyle.StyleHint.SH_ItemView_ActivateItemOnSingleClick:
+                return 1
+            return super().styleHint(hint, *others)
+
+    chosen = []
+    panel, style = window.symbols, OneClick()
+    panel.chosen.connect(lambda symbol: chosen.append(symbol.command))
+    window.show_side_panel(4)
+    panel.grid.setStyle(style)
+    place = panel.grid.visualItemRect(panel.grid.item(1)).center()
+    QTest.mouseClick(panel.grid.viewport(), Qt.MouseButton.LeftButton, pos=place)
+    assert chosen == ["\\beta"]
+    window.activateWindow()
+    panel.grid.setFocus()
+    wait(panel.grid.hasFocus)
+    QTest.keyClick(panel.grid, Qt.Key.Key_Return)
+    assert chosen == ["\\beta"] * 2
+    panel.grid.setStyle(None)
 
 
 def test_a_symbol_gets_dollar_signs_outside_formulas(window: MainWindow) -> None:

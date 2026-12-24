@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import QListView, QListWidget, QListWidgetItem
 
 from ..i18n import tr
@@ -37,7 +37,10 @@ class SymbolsPanel(Panel):
         font.setPointSize(font.pointSize() + 5)
         self.grid.setFont(font)
         self.grid.itemClicked.connect(self._choose)
-        self.grid.itemActivated.connect(self._choose)
+        enter = QShortcut(self.grid)
+        enter.setKeys([QKeySequence(Qt.Key.Key_Return), QKeySequence(Qt.Key.Key_Enter)])
+        enter.setContext(Qt.ShortcutContext.WidgetShortcut)
+        enter.activated.connect(lambda: self._choose(self.grid.currentItem()))
         self.body.addWidget(self.grid, 1)
         self._filter()
 
@@ -69,5 +72,6 @@ class SymbolsPanel(Panel):
         item.setData(Qt.ItemDataRole.AccessibleTextRole, symbol.command)
         return item
 
-    def _choose(self, item: QListWidgetItem) -> None:
-        self.chosen.emit(item.data(_SYMBOL))
+    def _choose(self, item: QListWidgetItem | None) -> None:
+        if item is not None:
+            self.chosen.emit(item.data(_SYMBOL))
