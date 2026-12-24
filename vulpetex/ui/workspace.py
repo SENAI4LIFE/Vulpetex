@@ -12,7 +12,7 @@ from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QLocale, QObject, QTimer, Signal
 
 from .. import checks, settings, spelling
 from ..build import Builder, BuildRequest, BuildResult, pdf_path
@@ -29,6 +29,17 @@ from ..toolchain import Toolchain, detect
 from ..wordcount import count_words
 
 OUTPUT_INTERVAL_MS = 100
+
+
+def _usual_dictionaries() -> list[str]:
+    """Return the dictionaries for a document that does not say its language.
+
+    The person may read more languages than the one of the interface, so the others that the
+    system lists count too.
+    """
+    dictionaries = {"pt": "pt_BR", "en": "en_US"}
+    names = [language(), *QLocale.system().uiLanguages()]
+    return list(dict.fromkeys(dictionaries[name[:2]] for name in names if name[:2] in dictionaries))
 
 
 class Workspace(QObject):
@@ -264,9 +275,8 @@ class Workspace(QObject):
             return chosen
         root = self.document.root if self.document else None
         source = (self.sources.text(root) if root else None) or ""
-        fallback = "pt_BR" if language() == "pt_BR" else "en_US"
         options = spelling.document_languages(source)
-        return spelling.languages_for(options, installed, fallback)
+        return spelling.languages_for(options, installed, _usual_dictionaries())
 
     def _choose_dictionaries(self) -> None:
         if not self.settings.spelling:

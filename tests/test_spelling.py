@@ -122,10 +122,17 @@ def test_the_document_chooses_the_languages() -> None:
     assert document_languages(babel) == ["brazil", "english"]
     assert document_languages("\\documentclass[brazilian]{abntex2}") == ["brazilian"]
     assert document_languages("\\setmainlanguage{portuguese}") == ["portuguese"]
-    assert languages_for(["brazil", "english"], installed, "en_US") == ["pt_BR", "en_US"]
-    assert languages_for(["portuguese", "british"], installed, "") == ["pt_BR", "en_US"]
-    assert languages_for(["klingon"], installed, "en_US") == ["en_US"]
-    assert languages_for([], installed, "xx") == []
+    assert languages_for(["brazil", "english"], installed, ["en_US"]) == ["pt_BR", "en_US"]
+    assert languages_for(["portuguese", "british"], installed, []) == ["pt_BR", "en_US"]
+    assert languages_for([], installed, ["pt_BR", "en_US"]) == ["pt_BR", "en_US"]
+    assert languages_for(["klingon"], installed, ["en_US"]) == ["en_US"]
+    assert languages_for([], installed, ["xx"]) == []
+
+
+def test_nothing_is_checked_without_the_dictionary_of_the_main_language() -> None:
+    installed = {"pt_BR", "en_US"}
+    assert languages_for(["french", "english"], installed, ["en_US"]) == []
+    assert languages_for(["english", "french"], installed, ["pt_BR"]) == ["en_US"]
 
 
 def test_a_dictionary_of_the_user_wins(home: Path) -> None:

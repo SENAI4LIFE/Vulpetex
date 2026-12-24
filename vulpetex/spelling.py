@@ -401,20 +401,23 @@ def available() -> dict[str, tuple[Path, Path]]:
     return found
 
 
-def languages_for(options: Iterable[str], installed: Container[str], fallback: str) -> list[str]:
+def languages_for(
+    options: Iterable[str], installed: Container[str], usual: Iterable[str]
+) -> list[str]:
     """Return the dictionaries for a document that loads ``babel`` with ``options``.
 
-    A regional variant that is not installed is replaced by a close one: Portuguese by
-    Brazilian Portuguese and British by American English.
+    The first option is the main language: without a dictionary for it nothing is checked, or
+    every word would look wrong. A document without a language gets the ``usual`` ones. A regional
+    variant that is not installed is replaced by a close one: Portuguese by Brazilian Portuguese
+    and British by American English.
     """
     close = {"pt_PT": "pt_BR", "en_GB": "en_US"}
-    chosen = []
-    for option in options:
-        code = BABEL_LANGUAGES.get(option.strip().removeprefix("main="), "")
-        code = code if code in installed else close.get(code, "")
-        if code in installed and code not in chosen:
-            chosen.append(code)
-    return chosen or ([fallback] if fallback in installed else [])
+    names = (option.strip().removeprefix("main=") for option in options)
+    wanted = [BABEL_LANGUAGES[name] for name in names if name in BABEL_LANGUAGES] or list(usual)
+    found = [code if code in installed else close.get(code, "") for code in wanted]
+    if not found or found[0] not in installed:
+        return []
+    return list(dict.fromkeys(code for code in found if code in installed))
 
 
 def document_languages(source: str) -> list[str]:
