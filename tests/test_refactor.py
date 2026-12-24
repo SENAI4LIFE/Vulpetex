@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import zipfile
 from pathlib import Path
 
@@ -122,6 +123,31 @@ def test_a_project_survives_a_zip_round_trip(folder: Path, tmp_path_factory: obj
     result = archive.import_project(target, target.parent / "copy")
     names = {path.relative_to(result).as_posix() for path in result.rglob("*") if path.is_file()}
     assert names == set(FILES)
+
+
+def test_a_zip_has_every_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list of files leaves out what is very deep or comes after thousands of others."""
+    monkeypatch.setattr("vulpetex.project.MAX_SCANNED_FILES", 1)
+    folder = tmp_path / "work"
+    deep = folder.joinpath(*"abcdefgh")
+    deep.mkdir(parents=True)
+    for path in (folder / "main.tex", folder / "other.tex", deep / "far.tex"):
+        path.write_text("x")
+    os.utime(folder / "other.tex", (0, 0))
+    assert len(list(Project(folder).files())) == 1
+    assert archive.export_project(Project(folder), tmp_path / "all.zip") == 3
+
+
+def test_a_damaged_zip_is_explained(tmp_path: Path) -> None:
+    source = tmp_path / "a.zip"
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive_file:
+        archive_file.writestr("main.tex", "some text " * 200)
+    data = bytearray(source.read_bytes())
+    data[data.index(b"main.tex") + len("main.tex")] = 0xFF
+    source.write_bytes(data)
+    with pytest.raises(ProjectError, match="Could not read"):
+        archive.import_project(source, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
 
 
 def write_zip(path: Path, names: list[str]) -> Path:

@@ -7,9 +7,11 @@ large. Sizes are counted while extracting as well, because the sizes an archive 
 
 from __future__ import annotations
 
+import lzma
 import os
 import stat
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from .errors import ArchiveError
@@ -19,6 +21,7 @@ from .project import SKIPPED_FOLDERS, Project
 MAX_ENTRIES = 20_000
 MAX_TOTAL_BYTES = 2_000_000_000
 CHUNK_BYTES = 1 << 20
+DAMAGED = (EOFError, lzma.LZMAError, zlib.error, zipfile.BadZipFile)
 
 
 def export_project(project: Project, target: Path, extra: tuple[Path, ...] = ()) -> int:
@@ -30,8 +33,10 @@ def export_project(project: Project, target: Path, extra: tuple[Path, ...] = ())
     temporary = target.with_name(target.name + ".part")
     count = 0
     try:
-        with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
-            for path in project.files():
+        with zipfile.ZipFile(
+            temporary, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False
+        ) as archive:
+            for path in project.files(all_of_them=True):
                 if path in (target, temporary):
                     continue
                 archive.write(path, path.relative_to(project.folder).as_posix())
@@ -65,7 +70,7 @@ def import_project(source: Path, folder: Path) -> Path:
             finally:
                 if not complete:
                     _remove_tree(folder)
-    except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:
+    except (*DAMAGED, OSError, RuntimeError, NotImplementedError) as error:
         raise ArchiveError(tr("Could not read the ZIP file: {reason}", reason=error)) from error
     return folder
 

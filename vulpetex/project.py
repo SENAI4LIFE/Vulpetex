@@ -164,19 +164,19 @@ class Project:
         path = normalized(path)
         return path.relative_to(self.folder).as_posix() if self.contains(path) else str(path)
 
-    def files(self, suffixes: Iterable[str] = ()) -> Iterator[Path]:
+    def files(self, suffixes: Iterable[str] = (), *, all_of_them: bool = False) -> Iterator[Path]:
         """Yield the files of the project in alphabetical order, without generated ones."""
         wanted = tuple(suffixes)
-        for path, is_folder in self.items():
+        for path, is_folder in self.items(all_of_them=all_of_them):
             if not is_folder and (not wanted or path.name.lower().endswith(wanted)):
                 yield path
 
-    def items(self) -> Iterator[tuple[Path, bool]]:
+    def items(self, *, all_of_them: bool = False) -> Iterator[tuple[Path, bool]]:
         """Yield the folders and files shown to the user, each with whether it is a folder.
 
-        A folder comes before its content. Hidden folders, the output folder, generated files
-        and very deep or very large trees are left out, so opening a folder such as Downloads
-        stays fast.
+        A folder comes before its content. Hidden folders, the output folder and generated files
+        are left out, and what is very deep or comes after thousands of files too, so opening a
+        folder such as Downloads stays fast. ``all_of_them`` turns these two limits off.
         """
         output = self.output
         found = 0
@@ -187,7 +187,7 @@ class Project:
                 (
                     name
                     for name in folders
-                    if depth < MAX_SCANNED_DEPTH
+                    if (all_of_them or depth < MAX_SCANNED_DEPTH)
                     and not name.startswith(".")
                     and name not in SKIPPED_FOLDERS
                     and (not output or name != output)
@@ -200,7 +200,7 @@ class Project:
                 if name.startswith(".") or is_generated(name):
                     continue
                 found += 1
-                if found > MAX_SCANNED_FILES:
+                if found > MAX_SCANNED_FILES and not all_of_them:
                     return
                 yield path / name, False
 
