@@ -7,6 +7,7 @@ import io
 import json
 import platform
 import shutil
+import subprocess
 import tarfile
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
@@ -23,7 +24,8 @@ from vulpetex.process import Cancelled, Process
 
 SUFFIX = ".exe" if process.WINDOWS else ""
 NAME = "TinyTeX-1-linux-x86_64-v2026.12.tar.xz"
-NOBODY = {"MIKTEX_REPOSITORY": "https://localhost:9/"}
+NOBODY = "https://localhost:9/"
+ANYBODY = ""
 
 
 @pytest.fixture
@@ -274,14 +276,23 @@ def test_the_real_distribution() -> None:
 def test_a_server_of_miktex_that_does_not_answer(
     tmp_path: Path, unreachable: set[str], status: Status
 ) -> None:
+    tools = toolchain.detect()
+    settings = tools.programs["pdflatex"].with_name("initexmf.exe")
+
+    def use(server: str) -> None:
+        subprocess.run([settings, f"--set-config-value=[MPM]RemoteRepository={server}"], check=True)
+
     def start(command: Sequence, folder: Path, extra: Mapping[str, str]) -> Process:
-        is_cut = Path(command[0]).stem in unreachable
-        return Process(command, folder, {**extra, **NOBODY} if is_cut else extra)
+        use(NOBODY if Path(command[0]).stem in unreachable else ANYBODY)
+        return Process(command, folder, extra)
 
     main = tmp_path / "main.tex"
     main.write_text("\\documentclass{article}\\usepackage{lipsum}\\begin{document}a\\end{document}")
-    builder = Builder(toolchain.detect(), on_output=lambda line: print(line, end=""), start=start)
-    result = builder.build(BuildRequest(main, install_packages=True))
+    builder = Builder(tools, on_output=lambda line: print(line, end=""), start=start)
+    try:
+        result = builder.build(BuildRequest(main, install_packages=True))
+    finally:
+        use(ANYBODY)
     print(*result.problems, sep="\n")
     assert result.status is status
     is_told = any("could not be installed" in problem.message for problem in result.problems)
