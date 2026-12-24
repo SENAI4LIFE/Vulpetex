@@ -9,6 +9,9 @@ What is downloaded runs programs, so its checksum is verified. The setup program
 fixed version, whose checksum is here; TinyTeX is released every month, and GitHub publishes the
 checksum of each file.
 
+The servers of MiKTeX are run by volunteers and one of them may not answer, so its downloads are
+tried again with another one.
+
 A distribution that is cut short would look complete to ``toolchain``. TinyTeX is prepared in
 another folder and moved when it is ready; what an interrupted MiKTeX leaves is deleted.
 """
@@ -38,10 +41,8 @@ from .i18n import tr
 from .process import WINDOWS, Process, Runner
 from .toolchain import find_program, personal_folder, program_folders
 
-MIKTEX_SETUP = (
-    "https://miktex.org/download/ctan/systems/win32/miktex/setup/windows-x64/"
-    "miktexsetup-5.5.0+1763023-x64.zip"
-)
+MIKTEX_SERVERS = ("https://miktex.org/download/ctan", "https://mirrors.ctan.org")
+MIKTEX_SETUP = "systems/win32/miktex/setup/windows-x64/miktexsetup-5.5.0+1763023-x64.zip"
 MIKTEX_SHA256 = "0571e90f6d94353089b4f189fd82a532f9fe559a388c7e7f1102b14b3c1ae27d"
 TINYTEX_RELEASE = "https://api.github.com/repos/rstudio/tinytex-releases/releases/latest"
 TINYTEX_FILES = "https://github.com/rstudio/tinytex-releases/releases/download/"
@@ -53,6 +54,7 @@ CERTIFICATES = (
     "/etc/ssl/cert.pem",
 )
 TIMEOUT_SECONDS = 30
+DOWNLOAD_ATTEMPTS = 3
 BLOCK_BYTES = 1 << 18
 REMOVAL_ATTEMPTS = 10
 
@@ -155,7 +157,8 @@ class Installer:
                 "--package-set=basic",
                 f"--local-package-repository={folder / 'packages'}",
             ]
-            self._run([setup, *options, "download"], folder, self._downloaded())
+            download = [setup, *options, "download"]
+            self._run_one_of([download] * DOWNLOAD_ATTEMPTS, folder, self._downloaded())
             self._begin(tr("Installing {name}…", name=MIKTEX.name))
             self._run([setup, *options, "install"], folder, self._extracted())
             self._begin(tr("Preparing {name}…", name=MIKTEX.name))
@@ -173,8 +176,10 @@ class Installer:
         """
         archive = folder / "setup.zip"
         curl = Path(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "curl.exe")
-        options = ["--fail", "--location", "--silent", "--show-error", "--retry", "3"]
-        self._run([curl, *options, "--output", archive, MIKTEX_SETUP], folder)
+        options = ["--fail", "--location", "--silent", "--show-error", "--retry", "1"]
+        command = [curl, *options, "--connect-timeout", "15", "--output", archive]
+        servers = [[*command, f"{server}/{MIKTEX_SETUP}"] for server in MIKTEX_SERVERS]
+        self._run_one_of(servers, folder)
         _verify(archive, MIKTEX_SHA256)
         program = folder / "miktexsetup_standalone.exe"
         with zipfile.ZipFile(archive) as content:
@@ -232,7 +237,7 @@ class Installer:
         def listen(line: str) -> None:
             nonlocal total, done
             if found := _TOTAL_BYTES.search(line):
-                total = float(found[1])
+                total, done = float(found[1]), 0.0
             elif found := _DOWNLOADED.search(line):
                 done += float(found[1]) * 1_000_000
                 self._progress(done, total)
@@ -265,6 +270,17 @@ class Installer:
             self._shown = percent
             self.on_progress(None if percent is None else percent / 100)
 
+    def _run_one_of(
+        self,
+        commands: Sequence[Sequence[str | Path]],
+        folder: Path,
+        listen: Callable[[str], None] = _ignore,
+    ) -> None:
+        """Run the first of ``commands`` that works; raises ``InstallError`` when none does."""
+        *others, last = commands
+        if not any(self._run(command, folder, listen, required=False) for command in others):
+            self._run(last, folder, listen)
+
     def _run(
         self,
         command: Sequence[str | Path],
@@ -272,8 +288,11 @@ class Installer:
         listen: Callable[[str], None] = _ignore,
         *,
         required: bool = True,
-    ) -> None:
-        """Run one program; raises ``InstallError`` when it is ``required`` and fails."""
+    ) -> bool:
+        """Run one program and tell whether it worked.
+
+        Raises ``InstallError`` when it is ``required`` and fails.
+        """
         name, last = Path(command[0]).name, ""
 
         def on_output(line: str) -> None:
@@ -287,6 +306,7 @@ class Installer:
         if code and required:
             reason = last or tr("code {code}", code=code)
             raise InstallError(tr("{name} failed: {reason}", name=name, reason=reason))
+        return not code
 
 
 @contextlib.contextmanager

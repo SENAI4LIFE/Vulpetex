@@ -173,14 +173,21 @@ class Miktex(Programs):
             archive.writestr("miktexsetup_standalone.exe", b"setup")
         self.archive = data.getvalue()
         self.code = 0
+        self.silent_servers = 0
+        self.failed_downloads = 0
 
     def curl(self, arguments: list[str]) -> tuple[int, str]:
-        assert arguments[-1] == installer.MIKTEX_SETUP
+        if self.silent_servers:
+            self.silent_servers -= 1
+            return 28, "curl: (28) Could not connect to server\n"
         Path(arguments[-2]).write_bytes(self.archive)
         return 0, ""
 
     def setup(self, arguments: list[str]) -> tuple[int, str]:
         if arguments[-1] == "download":
+            if self.failed_downloads:
+                self.failed_downloads -= 1
+                return 1, "going to download 8000000 bytes\n4.00 MB, 9.00 Mbit/s\nno answer\n"
             return 0, "going to download 4000000 bytes\n1.00 MB, 9.00 Mbit/s\n3.00 MB, 9.00 Mbit/s\n"
         programs = self.target / "miktex" / "bin" / "x64"
         programs.mkdir(parents=True)
@@ -211,6 +218,32 @@ def test_miktex_is_installed_by_its_own_program(target: Path, miktex: Miktex) ->
     assert [command[-1] for command in miktex.commands[1:3]] == ["download", "install"]
     assert "--shared=no" in miktex.commands[1]
     assert toolchain.find_program("pdflatex", toolchain.program_folders(target))
+
+
+def test_another_server_is_used_when_one_of_miktex_does_not_answer(
+    target: Path, miktex: Miktex
+) -> None:
+    miktex.silent_servers, miktex.failed_downloads, fractions = 1, 2, []
+    Installer(on_progress=fractions.append, start=miktex).install()
+    assert fractions == [None, 0.5, 0.25, 1.0, None, 0.5, 1.0, None]
+    downloads = [command[-1] for command in miktex.commands if command[0] == "curl"]
+    assert [address.partition("/systems/")[0] for address in downloads] == [
+        "https://miktex.org/download/ctan",
+        "https://mirrors.ctan.org",
+    ]
+    names = [command[-1] for command in miktex.commands if command[0] != "curl"]
+    assert names[:4] == ["download", "download", "download", "install"]
+
+
+def test_the_last_server_that_fails_is_explained(target: Path, miktex: Miktex) -> None:
+    miktex.silent_servers = 9
+    with pytest.raises(InstallError, match="Could not connect to server"):
+        Installer(start=miktex).install()
+    assert len(miktex.commands) == len(installer.MIKTEX_SERVERS)
+    miktex.silent_servers, miktex.failed_downloads = 0, 9
+    with pytest.raises(InstallError, match="no answer"):
+        Installer(start=miktex).install()
+    assert not target.exists()
 
 
 def test_the_setup_program_of_miktex_must_be_the_known_one(target: Path, miktex: Miktex) -> None:
