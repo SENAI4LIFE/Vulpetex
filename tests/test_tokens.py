@@ -133,6 +133,8 @@ def test_queries() -> None:
 def test_replacing() -> None:
     assert Query("a").replace("banana", "\\1") == ("b\\1n\\1n\\1", 3)
     assert Query(r"(\w)-(\w)", is_regex=True).replace("a-b c-d", r"\2-\1") == ("b-a d-c", 2)
+    assert Query(r"(?<=\$)(x)(?=\$)", is_regex=True).replace("x $x$", r"\1_1") == ("x $x_1$", 1)
+    assert Query("a").replace("a" * 30_000, "b") == ("b" * 30_000, 30_000)
     with pytest.raises(UsageError):
         Query("(", is_regex=True).spans("x")
     with pytest.raises(UsageError):

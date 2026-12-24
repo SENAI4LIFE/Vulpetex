@@ -187,11 +187,11 @@ class FindBar(QWidget):
             self.step(1)
             return
         try:
-            new = self.field.query().replacement(self._editor.selection(), self.new.text())
+            found = self.field.query().changes(self._editor.source(), self.new.text())
         except UsageError as error:
             self.count.setText(str(error))
             return
-        self._editor.replace(*selected, new)
+        self._editor.replace(*selected, next(new for *span, new in found if tuple(span) == selected))
         cursor = self._editor.textCursor()
         cursor.clearSelection()
         self._editor.setTextCursor(cursor)

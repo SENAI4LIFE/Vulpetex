@@ -307,28 +307,27 @@ class FileActions(QObject):
 
     def replace_in_files(self, query: Query, new: str, paths: list[Path]) -> None:
         """Replace in several files, after asking."""
-        total = sum(len(query.spans(self._workspace.sources.text(path) or "")) for path in paths)
+        edits = self._try(
+            lambda: [
+                refactor.Edit(path, *change)
+                for path in paths
+                for change in query.changes(self._workspace.sources.text(path) or "", new)
+            ]
+        )
+        if not edits:
+            return
         question = tr(
             "Replace {total} occurrences in {count} files? Only the files open in the editor can "
             "be undone.",
-            total=total,
+            total=len(edits),
             count=len(paths),
         )
         if not confirm(self._window, tr("Replace all"), question, tr("Replace all")):
             return
-
-        def change() -> None:
-            edits = []
-            for path in paths:
-                text = self._workspace.sources.text(path) or ""
-                for start, end in query.spans(text):
-                    new_text = query.replacement(text[start:end], new)
-                    edits.append(refactor.Edit(path, start, end, new_text))
-            self._area.apply_edits(edits)
-
-        self._try(change)
+        changed = self._try(lambda: self._area.apply_edits(edits))
         self._workspace.refresh()
-        self.told.emit(plural(total, "{count} change made.", "{count} changes made."))
+        if changed:
+            self.told.emit(plural(len(edits), "{count} change made.", "{count} changes made."))
 
 
 def _moved(path: Path, old: Path, new: Path) -> Path:

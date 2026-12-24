@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import islice
 
 from .errors import UsageError
 from .i18n import tr
@@ -40,33 +42,33 @@ class Query:
         except re.error as error:
             raise UsageError(tr("Invalid regular expression: {reason}", reason=error)) from error
 
-    def spans(self, text: str) -> list[tuple[int, int]]:
-        """Return where the query is found, without the empty matches, up to a limit."""
-        if not self.text:
-            return []
-        found = []
-        for match in self.pattern().finditer(text):
-            if match.end() > match.start():
-                found.append(match.span())
-                if len(found) >= MAX_RESULTS:
-                    break
-        return found
+    def _matches(self, text: str) -> Iterator[re.Match[str]]:
+        """Yield the places where the query is found, without the empty ones."""
+        if self.text:
+            yield from (match for match in self.pattern().finditer(text) if match[0])
 
-    def replacement(self, matched: str, new: str) -> str:
-        """Return what replaces ``matched``; a regular expression may use groups such as ``\\1``."""
-        if not self.is_regex:
-            return new
-        match = self.pattern().search(matched)
+    def spans(self, text: str) -> list[tuple[int, int]]:
+        """Return where the query is found, up to a limit."""
+        return [match.span() for match in islice(self._matches(text), MAX_RESULTS)]
+
+    def changes(self, text: str, new: str) -> list[tuple[int, int, str]]:
+        """Return every place where the query is found, with the text that replaces it.
+
+        In a regular expression ``new`` may use groups such as ``\\1``.
+        """
         try:
-            return match.expand(new) if match else new
+            return [
+                (*match.span(), match.expand(new) if self.is_regex else new)
+                for match in self._matches(text)
+            ]
         except (re.error, IndexError) as error:
             raise UsageError(tr("Invalid replacement: {reason}", reason=error)) from error
 
     def replace(self, text: str, new: str) -> tuple[str, int]:
         """Return ``text`` with every occurrence replaced, and how many there were."""
         parts, end = [], 0
-        found = self.spans(text)
-        for start, stop in found:
-            parts += [text[end:start], self.replacement(text[start:stop], new)]
+        found = self.changes(text, new)
+        for start, stop, changed in found:
+            parts += [text[end:start], changed]
             end = stop
         return "".join([*parts, text[end:]]), len(found)
