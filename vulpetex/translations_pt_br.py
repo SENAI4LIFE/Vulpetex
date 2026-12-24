@@ -308,6 +308,8 @@ TEXTS = {
         "O LaTeX não conhece este comando. Confira a grafia ou carregue com \\usepackage o pacote que o define.",
     "LaTeX does not know this environment. Check its spelling, or load the package that defines it with \\usepackage.":
         "O LaTeX não conhece este ambiente. Confira a grafia ou carregue com \\usepackage o pacote que o define.",
+    "latexmk needs Perl, which MiKTeX does not include. Install Strawberry Perl, or turn latexmk off in the settings.":
+        "O latexmk precisa do Perl, que o MiKTeX não inclui. Instale o Strawberry Perl ou desative o latexmk nas configurações.",
     "Latin Modern fonts": "Fontes Latin Modern",
     "Layout": "Diagramação",
     "Left": "Esquerda",

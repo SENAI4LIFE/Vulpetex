@@ -199,6 +199,8 @@ def test_a_silent_failure_is_explained(tex: FakeTex) -> None:
     assert result.status is Status.FAILED
     assert result.pdf is None
     assert "without producing a PDF" in result.problems[0].message
+    result = compile_with(tex, distribution="MiKTeX 26.5", use_latexmk=True)
+    assert "Perl" in result.problems[0].advice
 
 
 @pytest.mark.parametrize(

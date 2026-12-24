@@ -642,7 +642,13 @@ class _Job:
             program=ENGINES.get(last.program, last.program),
             code=last.exit_code,
         )
-        return Problem(Severity.ERROR, message, self.root, 0, last.program)
+        advice = ""
+        if last.program == "latexmk" and self.builder.toolchain.is_miktex:
+            advice = tr(
+                "latexmk needs Perl, which MiKTeX does not include. Install Strawberry Perl, or "
+                "turn latexmk off in the settings."
+            )
+        return Problem(Severity.ERROR, message, self.root, 0, last.program, advice=advice)
 
     def _tool_problems(self) -> list[Problem]:
         """Read the logs of the bibliography and index programs that this document uses."""
