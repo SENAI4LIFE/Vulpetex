@@ -55,9 +55,8 @@ the internet only to install TeX and LaTeX packages; your documents stay on the 
 
 ### Windows
 
-Ready to run: open the latest successful run of the
-[Package workflow](https://github.com/SENAI4LIFE/Vulpetex/actions/workflows/package.yml?query=branch%3Amain+is%3Asuccess),
-download `Vulpetex-windows-x64` (GitHub asks for an account), extract it and start
+Ready to run: download `Vulpetex-windows-x64.zip` from the
+[latest release](https://github.com/SENAI4LIFE/Vulpetex/releases/latest), extract it and start
 `Vulpetex.exe`. The program is not signed, so Windows may ask for confirmation the first time.
 
 From the source, with [pipx](https://pipx.pypa.io/):
@@ -73,6 +72,10 @@ vulpetexw
 
 ### Linux
 
+Ready to run: download `Vulpetex-linux-x64.tar.gz` from the
+[latest release](https://github.com/SENAI4LIFE/Vulpetex/releases/latest), extract it and start
+`Vulpetex/Vulpetex`. It runs on systems at least as recent as Ubuntu 24.04 (glibc 2.39).
+
 From the source, with a menu entry for the desktop:
 
 ```
@@ -84,10 +87,6 @@ install -Dm644 assets/vulpetex.desktop ~/.local/share/applications/vulpetex.desk
 install -Dm644 vulpetex/assets/icon.svg ~/.local/share/icons/hicolor/scalable/apps/vulpetex.svg
 vulpetex
 ```
-
-The [Package workflow](https://github.com/SENAI4LIFE/Vulpetex/actions/workflows/package.yml?query=branch%3Amain+is%3Asuccess)
-also builds `Vulpetex-linux-x64.tar.gz`, a folder that needs no Python. It runs on systems at
-least as recent as Ubuntu 24.04 (glibc 2.39).
 
 ### TeX and LaTeX packages
 
@@ -187,6 +186,19 @@ that runs without Python is built by PyInstaller:
 python -m pip install -e ".[package]"
 pyinstaller --noconfirm scripts/vulpetex.spec
 ```
+
+To publish a release, change `__version__` in `vulpetex/__init__.py`, push it to `main` and, when
+its checks pass, push a tag with the same number. The message of the tag becomes the text of the
+release:
+
+```
+git tag -a v0.2.0
+git push origin v0.2.0
+```
+
+The [Package workflow](https://github.com/SENAI4LIFE/Vulpetex/actions/workflows/package.yml) then
+builds the program for Windows and Linux, starts it, and attaches both packages. A release that is
+created on the page of GitHub gets them in the same way.
 
 ## License
 
