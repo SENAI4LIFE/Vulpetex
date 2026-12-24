@@ -30,11 +30,10 @@ WINDOWS = sys.platform == "win32"
 def child_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return the environment for an external program, with ``extra`` applied on top."""
     environment = dict(os.environ)
-    bundle = getattr(sys, "_MEIPASS", None)
     environment["PATH"] = os.pathsep.join(
         folder
         for folder in environment.get("PATH", "").split(os.pathsep)
-        if os.path.isabs(folder.strip('"')) and folder != bundle
+        if os.path.isabs(folder.strip('"')) and not _is_bundled(folder.strip('"'))
     )
     if WINDOWS:
         environment["NoDefaultCurrentDirectoryInExePath"] = "1"
@@ -46,6 +45,12 @@ def child_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
             environment["LD_LIBRARY_PATH"] = original
     environment.update(extra or {})
     return environment
+
+
+def _is_bundled(folder: str) -> bool:
+    """Tell whether ``folder`` came with a packaged program, which also adds that of Qt."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    return bundle is not None and Path(folder).is_relative_to(bundle)
 
 
 @contextlib.contextmanager

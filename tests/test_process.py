@@ -81,7 +81,8 @@ def test_a_packaged_program_restores_the_environment(
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     bundle, folder = str(tmp_path / "bundle"), str(tmp_path)
     monkeypatch.setattr(sys, "_MEIPASS", bundle, raising=False)
-    monkeypatch.setenv("PATH", os.pathsep.join([bundle, folder]))
+    inside = os.path.join(bundle, "PySide6")
+    monkeypatch.setenv("PATH", os.pathsep.join([inside, bundle, folder]))
     monkeypatch.setenv("LD_LIBRARY_PATH", bundle)
     monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/original")
     assert process.child_environment()["LD_LIBRARY_PATH"] == "/original"
