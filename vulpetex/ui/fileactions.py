@@ -104,7 +104,8 @@ class FileActions(QObject):
             self.opened.emit(folder)
 
     def open_folder(self) -> None:
-        start = str(Path(self._workspace.settings.last_project).parent)
+        last = self._workspace.settings.last_project
+        start = str(Path(last).parent) if last else ""
         folder = QFileDialog.getExistingDirectory(self._window, tr("Open folder"), start)
         if folder:
             self.opened.emit(Path(folder))

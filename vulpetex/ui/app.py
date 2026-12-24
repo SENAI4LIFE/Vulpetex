@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from .. import __version__, settings
@@ -32,6 +34,7 @@ def run(path: Path | None) -> int:
     app.setDesktopFileName("vulpetex")
     set_language(personal.language or match_language(QLocale.system().uiLanguages()))
     QLocale.setDefault(QLocale(language()))
+    _leave_program_folder()
     _name_process()
     translator = _translate_qt(app)
     theme.apply(theme.choose(personal.theme))
@@ -49,6 +52,17 @@ def run(path: Path | None) -> int:
     code = app.exec()
     app.removeTranslator(translator)
     return code
+
+
+def _leave_program_folder() -> None:
+    """Let the file dialogs start in the documents of the person.
+
+    A double click starts the program in its own folder, where there is nothing to open.
+    """
+    documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    with contextlib.suppress(OSError):
+        if Path.cwd() in (Path(sys.executable).parent, Path(sys.argv[0]).absolute().parent):
+            os.chdir(documents)
 
 
 def _translate_qt(app: QApplication) -> QTranslator:

@@ -30,6 +30,7 @@ from vulpetex.problems import Problem, Severity
 from vulpetex.symbols import Symbol
 from vulpetex.toolchain import Toolchain
 from vulpetex.ui import (
+    app,
     desktop,
     dialogs,
     editorarea,
@@ -808,6 +809,22 @@ def test_errors_of_the_program_are_kept_and_shown_once(
     assert "ValueError: broken" in shown[0]
     assert str(failures.log_path()) in shown[0]
     assert failures.log_path().read_text("utf-8").count("test_errors_of_the_program") == 2
+
+
+def test_file_dialogs_do_not_start_in_the_folder_of_the_program(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program, documents = tmp_path / "Vulpetex", tmp_path / "Documents"
+    program.mkdir()
+    documents.mkdir()
+    monkeypatch.setattr(app.QStandardPaths, "writableLocation", lambda _kind: str(documents))
+    monkeypatch.setattr(sys, "executable", str(program / "Vulpetex.exe"))
+    monkeypatch.chdir(program)
+    app._leave_program_folder()
+    assert Path.cwd() == documents.resolve()
+    monkeypatch.chdir(tmp_path)
+    app._leave_program_folder()
+    assert Path.cwd() == tmp_path.resolve()
 
 
 def test_long_names_of_templates_take_two_lines(window: MainWindow) -> None:
