@@ -8,7 +8,7 @@ description = "Desktop editor that writes, compiles and organizes LaTeX document
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "vulpetex/assets/dictionaries/LICENSE_*.txt"]
 authors = [{ name = "SENAI4LIFE" }]
 keywords = ["latex", "tex", "editor", "pdf", "bibtex", "synctex"]
 classifiers = [
