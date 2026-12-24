@@ -86,11 +86,18 @@ def test_columns_are_aligned() -> None:
         ('a,b\n"x, y",', [["a", "b"], ["x, y", ""]]),
         ('a\tb\n"two\nlines"\t2', [["a", "b"], ["two lines", "2"]]),
         ("a\tb\n\n1", [["a", "b"], ["1", ""]]),
+        ("a\tb\r\n1\t2\r3\t4\r", [["a", "b"], ["1", "2"], ["3", "4"]]),
         ("  \n", []),
     ],
 )
 def test_cells_of_a_spreadsheet(text: str, rows: list[list[str]]) -> None:
     assert parse_cells(text) == rows
+
+
+def test_a_quotation_mark_that_never_closes_is_plain_text() -> None:
+    rows = parse_cells('a\t"b\n' + "1\t2\n" * 50_000)
+    assert rows[:2] == [["a", '"b'], ["1", "2"]]
+    assert len(rows) == 50_001
 
 
 @pytest.mark.parametrize(

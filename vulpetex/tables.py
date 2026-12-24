@@ -19,16 +19,18 @@ def parse_cells(text: str) -> list[list[str]]:
     """Return the cells of a text copied from a spreadsheet or of a CSV file.
 
     A tab separates the cells when there is one, then ``;``, then ``,``. Rows are completed so
-    that all of them have the same length.
+    that all of them have the same length. A quotation mark that never closes would make one cell
+    of all that follows; when that is too long to be one, the marks are read as plain text.
     """
-    lines = text.strip("\n")
+    lines = re.sub(r"\r\n?", "\n", text).strip("\n")
     if not lines.strip():
         return []
     separator = next((mark for mark in ("\t", ";", ",") if mark in lines), "\t")
-    rows = [
-        [" ".join(cell.split()) for cell in row]
-        for row in csv.reader(io.StringIO(lines), delimiter=separator)
-    ]
+    try:
+        found = list(csv.reader(io.StringIO(lines), delimiter=separator))
+    except csv.Error:
+        found = [line.split(separator) for line in lines.split("\n")]
+    rows = [[" ".join(cell.split()) for cell in row] for row in found]
     width = max(len(row) for row in rows)
     return [row + [""] * (width - len(row)) for row in rows if any(row)]
 
