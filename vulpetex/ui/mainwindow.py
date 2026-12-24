@@ -750,7 +750,7 @@ class MainWindow(QMainWindow):
             return
         if result.pdf is not None and result.status in (Status.SUCCESS, Status.PARTIAL):
             self._show_pdf(result.pdf)
-        elif not self.pdf.has_pdf():
+        elif result.status is not Status.CANCELLED and not self.pdf.has_pdf():
             self.pdf.show_message(tr("The compilation did not produce a PDF. See the problems."))
         self.workspace.rescan()
         if result.status in (Status.FAILED, Status.PARTIAL):

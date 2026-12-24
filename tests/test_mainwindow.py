@@ -339,6 +339,16 @@ def test_an_internal_error_ends_the_compilation(
     assert window.build_button.text() == "Compile"
 
 
+def test_a_compilation_that_was_stopped_did_not_fail(
+    window: MainWindow, fake_builds: list[object], wait: Callable[..., None]
+) -> None:
+    fake_builds.append((Status.CANCELLED, []))
+    window.compile()
+    wait(lambda: not window.workspace.is_building)
+    assert window.state.text() == "Compilation stopped"
+    assert "F5" in window.pdf.message.text()
+
+
 @pytest.fixture
 def tools(window: MainWindow, monkeypatch: pytest.MonkeyPatch) -> dict[str, Toolchain]:
     """Start without TeX; the searches find the value of ``found``."""
