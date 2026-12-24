@@ -282,6 +282,7 @@ class Project:
             use_latexmk=settings.use_latexmk if latexmk is None else latexmk,
             output_folder=self.output,
             trusted=settings.is_trusted(self.folder),
+            install_packages=settings.install_packages,
         )
 
     def new_path(self, folder: Path, name: str) -> Path:

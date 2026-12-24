@@ -17,6 +17,7 @@ from vulpetex.build import (
     output_directory,
 )
 from vulpetex.errors import BuildError
+from vulpetex.packages import TexLive
 from vulpetex.toolchain import Toolchain
 
 ALL = ("pdflatex", "xelatex", "lualatex", "latexmk", "bibtex", "biber", "makeindex")
@@ -36,6 +37,7 @@ class FakeTex:
         self.commands: list[list[str]] = []
         self.behaviours: dict[str, Behaviour] = {}
         self.printed = "done\n"
+        self.code = 0
         self.killed = threading.Event()
 
     def __call__(self, command: Sequence, _cwd: Path, _extra: Mapping[str, str]) -> FakeTex:
@@ -52,8 +54,8 @@ class FakeTex:
         log = self.behaviours.get(name, lambda _folder, _run: "")(self.output, runs)
         if name in ("pdflatex", "xelatex", "latexmk"):
             (self.output / "main.log").write_text(log, "utf-8")
-        on_output(self.printed)
-        return 0
+        on_output(log if name in ("tlmgr", "kpsewhich") else self.printed)
+        return self.code if name == "tlmgr" else 0
 
     def kill(self) -> None:
         self.killed.set()
@@ -79,9 +81,13 @@ def tex(tmp_path: Path) -> FakeTex:
 
 
 def compile_with(
-    tex: FakeTex, programs: Sequence[str] = ALL, distribution: str = "TeX", **options: object
+    tex: FakeTex,
+    programs: Sequence[str] = ALL,
+    distribution: str = "TeX",
+    packages: TexLive | None = None,
+    **options: object,
 ) -> object:
-    tools = Toolchain(distribution, {name: Path("/tex") / name for name in programs})
+    tools = Toolchain(distribution, {name: Path("/tex") / name for name in programs}, packages)
     request = BuildRequest(tex.folder / "main.tex", **options)
     return Builder(tools, start=tex).build(request)
 
@@ -218,6 +224,13 @@ def test_miktex_gets_only_the_options_that_its_compilers_know(
     assert ("-max-print-line=10000" in tex.commands[0]) is is_known
 
 
+def test_miktex_installs_packages_by_itself(tex: FakeTex) -> None:
+    compile_with(tex, distribution="MiKTeX 26.4", install_packages=True)
+    compile_with(tex, distribution="MiKTeX 26.4")
+    compile_with(tex, install_packages=True)
+    assert ["-enable-installer" in command for command in tex.commands] == [True, False, False]
+
+
 @pytest.mark.parametrize("latexmk", [False, True])
 def test_a_pdf_that_xelatex_could_not_finish_is_an_error(tex: FakeTex, latexmk: bool) -> None:
     source = "\\documentclass{article}\n\\begin{document}\n\\includegraphics{figure.eps}\n"
@@ -337,3 +350,89 @@ def test_a_file_that_another_program_locks_ends_the_build(
     monkeypatch.setattr("vulpetex.build._Job._snapshot", fail)
     with pytest.raises(BuildError, match=r"main\.aux: Access is denied"):
         compile_with(tex)
+
+
+@pytest.fixture
+def incomplete(tex: FakeTex) -> FakeTex:
+    """Return programs that lack a package until ``tlmgr`` installs it."""
+
+    def engine(folder: Path, number: int) -> str:
+        installed = any("install" in command for command in tex.commands)
+        missing = "! LaTeX Error: File `booktabs.sty' not found.\n"
+        return typeset()(folder, number) if installed else missing
+
+    def manager(_folder: Path, _number: int) -> str:
+        if "search" in tex.commands[-1]:
+            return "booktabs:\n\ttexmf-dist/tex/latex/booktabs/booktabs.sty\n"
+        return "[1/1, ??:??/??:??] install: booktabs [4k]\n"
+
+    source = "\\documentclass{article}\\usepackage{booktabs, caption}\\begin{document}\\end{document}"
+    (tex.folder / "main.tex").write_text(source)
+    tex.behaviours |= {"pdflatex": engine, "tlmgr": manager}
+    tex.behaviours["kpsewhich"] = lambda _folder, _number: "/tex/booktabs.sty\n"
+    return tex
+
+
+def test_missing_packages_are_installed_while_compiling(incomplete: FakeTex) -> None:
+    result = compile_with(incomplete, packages=TexLive(Path("/tex")), install_packages=True)
+    assert result.status is Status.SUCCESS
+    assert result.problems == []
+    assert incomplete.programs == ["pdflatex", "kpsewhich", "tlmgr", "tlmgr", "pdflatex"]
+    assert "caption" in incomplete.commands[2][-1]
+    assert incomplete.commands[3] == ["tlmgr", "install", "booktabs"]
+
+
+def test_the_bibliography_is_made_again_with_the_style_that_was_missing(
+    incomplete: FakeTex,
+) -> None:
+    aux = "\\citation{a}\n\\bibstyle{abnt}\n\\bibdata{refs}\n"
+
+    def bibtex(folder: Path, number: int) -> str:
+        (folder / "main.bbl").write_text("" if number == 1 else "entries")
+        missing = "I couldn't open style file abnt.bst\n" if number == 1 else "fine\n"
+        (folder / "main.blg").write_text(missing)
+        return ""
+
+    def manager(_folder: Path, _number: int) -> str:
+        if "search" in incomplete.commands[-1]:
+            return "abnt:\n\ttexmf-dist/bibtex/bst/abnt/abnt.bst\n"
+        return "[1/1, ??:??/??:??] install: abnt [4k]\n"
+
+    incomplete.behaviours |= {"pdflatex": typeset(aux), "bibtex": bibtex, "tlmgr": manager}
+    result = compile_with(incomplete, packages=TexLive(Path("/tex")), install_packages=True)
+    assert result.status is Status.SUCCESS
+    assert incomplete.programs.count("bibtex") == 2
+
+
+def test_packages_are_installed_only_when_allowed(incomplete: FakeTex) -> None:
+    result = compile_with(incomplete, packages=TexLive(Path("/tex")))
+    assert result.status is Status.FAILED
+    assert incomplete.programs == ["pdflatex"]
+
+
+def test_packages_that_cannot_be_installed_are_explained(incomplete: FakeTex) -> None:
+    incomplete.behaviours["tlmgr"] = lambda _folder, _number: "tlmgr: no network\nmore\n"
+    incomplete.code = 1
+    result = compile_with(incomplete, packages=TexLive(Path("/tex")), install_packages=True)
+    assert result.status is Status.FAILED
+    assert any("installed: tlmgr: no network" in item.message for item in result.problems)
+    assert incomplete.programs.count("pdflatex") == 1
+
+
+def test_a_missing_program_is_installed(tex: FakeTex, tmp_path: Path) -> None:
+    programs = tmp_path / "tex"
+    programs.mkdir()
+
+    def manager(_folder: Path, _number: int) -> str:
+        (programs / "biber").touch()
+        return "[1/1, ??:??/??:??] install: biber [4k]\n"
+
+    def engine(folder: Path, number: int) -> str:
+        (folder / "main.bcf").write_text("<bcf/>")
+        return typeset()(folder, number)
+
+    tex.behaviours |= {"pdflatex": engine, "tlmgr": manager}
+    options = {"packages": TexLive(programs), "install_packages": True}
+    assert compile_with(tex, ("pdflatex",), **options).status is Status.SUCCESS
+    assert ["tlmgr", "install", "biber"] in tex.commands
+    assert "biber" in tex.programs

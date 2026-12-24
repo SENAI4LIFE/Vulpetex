@@ -284,6 +284,7 @@ TEXTS = {
     "Insert figure": "Inserir figura",
     "Insert in the document": "Inserir no documento",
     "Insert table": "Inserir tabela",
+    "Install the LaTeX packages that are missing": "Instalar os pacotes LaTeX que faltarem",
     "Institution": "Instituição",
     "Introduction": "Introdução",
     "introduction": "introdução",
@@ -348,6 +349,7 @@ TEXTS = {
     "Message": "Mensagem",
     "Messages": "Mensagens",
     "Method": "Metodologia",
+    "missing packages": "pacotes que faltam",
     "MIT license. Uses Qt (LGPL 3), Lucide icons (ISC), the VERO dictionary (LGPL 3 or MPL) and the SCOWL dictionary.":
         "Licença MIT. Usa Qt (LGPL 3), ícones Lucide (ISC), o dicionário VERO (LGPL 3 ou MPL) e o dicionário SCOWL.",
     "More column types for tables": "Mais tipos de coluna para tabelas",
@@ -628,6 +630,8 @@ TEXTS = {
     "The main file does not exist: {name}": "O arquivo principal não existe: {name}",
     "The main file has no preamble.": "O arquivo principal não tem preâmbulo.",
     "The message the audience should remember.": "A mensagem que o público deve lembrar.",
+    "The missing packages could not be installed: {reason}":
+        "Não foi possível instalar os pacotes que faltam: {reason}",
     "The name cannot have spaces, commas, braces or any of % # ~ \\":
         "O nome não pode ter espaços, vírgulas, chaves nem % # ~ \\",
     "The output file cannot be written. If the PDF is open in another program, close it there and compile again.":

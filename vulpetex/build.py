@@ -15,6 +15,9 @@ Security boundary: a document can be hostile. Unless the user trusts the project
 * ``latexmk`` does not read the ``latexmkrc`` of the project, which is a Perl program, and Biber
   does not read its ``biber.conf``, which chooses the file to write;
 * names read from auxiliary files are used only when they are plain file names.
+
+A package that the distribution does not have is installed when the request allows it, and the
+document is compiled again. ``packages`` says which names are accepted.
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ from .logparser import (
     parse_index_log,
     parse_latex_log,
 )
+from .packages import missing_files, missing_packages
 from .problems import Problem, Severity
 from .process import WINDOWS, Cancelled, Process, Runner
 from .toolchain import Toolchain
@@ -51,6 +55,7 @@ from .toolchain import Toolchain
 ENGINES = {"pdflatex": "pdfLaTeX", "xelatex": "XeLaTeX", "lualatex": "LuaLaTeX"}
 LATEXMK_ENGINES = {"pdflatex": "-pdf", "xelatex": "-pdfxe", "lualatex": "-pdflua"}
 MAX_ENGINE_RUNS = 5
+MAX_INSTALLATIONS = 30
 STATE_SUFFIX = ".vulpetex.json"
 
 INPUT_SUFFIXES = frozenset(
@@ -99,6 +104,7 @@ class BuildRequest:
     use_latexmk: bool = False
     output_folder: str = "build"
     trusted: bool = False
+    install_packages: bool = False
 
     @property
     def needs_trust(self) -> bool:
@@ -224,7 +230,9 @@ class _Job:
         self.separate = self.output != self.base
         self.folder = self.output.relative_to(self.base).as_posix() if self.separate else ""
         self.steps: list[Step] = []
+        self.packages = builder.toolchain.packages if request.install_packages else None
         self.pdf_error = ""
+        self.package_error = ""
         self.state: dict[str, str] = {}
         self.sources = SourceIndex()
         self.document: Document | None = None
@@ -253,6 +261,8 @@ class _Job:
 
     def _program(self, name: str) -> Path:
         path = self.builder.toolchain.programs.get(name)
+        if path is None and self.packages is not None:
+            path = self.packages.program(name, self._manage_packages)
         if path is None:
             raise BuildError(
                 tr(
@@ -277,11 +287,50 @@ class _Job:
             self._program("latexmk")
         self._prepare_folders()
         before = self._pdf_stamp()
-        report = self._latexmk() if self.request.use_latexmk else self._passes()
+        report = self._compile()
         if self._blames_auxiliary_file(report):
             self.remove_intermediate_files()
-            report = self._latexmk() if self.request.use_latexmk else self._passes()
+            report = self._compile()
+        for _ in range(MAX_INSTALLATIONS):
+            if not self._install_missing():
+                break
+            self.remove_intermediate_files()
+            report = self._compile()
         return self._result(report, before)
+
+    def _compile(self) -> LogReport:
+        return self._latexmk() if self.request.use_latexmk else self._passes()
+
+    def _install_missing(self) -> bool:
+        """Install what the last run did not find; return whether something new is there.
+
+        LaTeX stops at the first package that is missing, so the others that the document names
+        are looked up at once.
+        """
+        if self.packages is None:
+            return False
+        log = "\n".join(decode_log(_content(self._file(suffix))) for suffix in (".log", ".blg"))
+        files = missing_files(f"{log}\n{self.pdf_error}")
+        if files and self.document is not None:
+            named = {f"{name}.sty" for name in self.document.packages}
+            files |= self.packages.absent(named, self.base, self._manage_packages)
+        return self.packages.provide(files, missing_packages(log), self._manage_packages)
+
+    def _manage_packages(self, command: Sequence[str | Path], folder: Path) -> tuple[int, str]:
+        """Run a program of the package manager; return its exit code and its output."""
+        name, lines = Path(command[0]).name, []
+
+        def listen(line: str) -> None:
+            lines.append(line)
+            self.builder.on_output(line)
+
+        self.builder.on_step(tr("missing packages"))
+        self.builder.on_output(f"$ {name} {' '.join(str(part) for part in command[1:])}\n")
+        code = self.builder.run(command, folder, {}, listen)
+        if name == "tlmgr":
+            reason = next((line.strip() for line in lines if line.strip()), str(code))
+            self.package_error = reason if code else ""
+        return code, "".join(lines)
 
     def _prepare_folders(self) -> None:
         """Create the output folder and, inside it, the folders ``\\include`` writes to."""
@@ -329,6 +378,8 @@ class _Job:
         options = ["-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-recorder"]
         if self.builder.toolchain.is_miktex and self.request.engine != "lualatex":
             options.append("-max-print-line=10000")
+            if self.request.install_packages:
+                options.append("-enable-installer")
         if self.request.trusted:
             options.append("-shell-escape")
         return options
@@ -605,6 +656,9 @@ class _Job:
         found = [*self._unfinished_pdf(), *report.problems]
         problems = [self._located(problem) for problem in found]
         problems += self._news(self._tool_problems(), problems)
+        if self.package_error:
+            text = tr("The missing packages could not be installed: {reason}", reason=self.package_error)
+            problems.append(Problem(Severity.WARNING, text, self.root, 0, "tlmgr"))
         stamp = self._pdf_stamp()
         failed = any(problem.severity is Severity.ERROR for problem in problems)
         fresh = stamp is not None and stamp != before

@@ -45,6 +45,8 @@ class Settings:
     tex_folder: str = ""
     engine: str = "pdflatex"
     use_latexmk: bool = False
+    install_packages: bool = True
+    offers_tex: bool = True
     output_folder: str = "build"
     compile_on: str = "manual"
     show_layout_problems: bool = False

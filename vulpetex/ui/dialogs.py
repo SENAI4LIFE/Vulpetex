@@ -256,13 +256,16 @@ class SettingsDialog(_Dialog):
         self.output.setPlaceholderText(tr("Beside the sources"))
         self.on_save = CheckBox(tr("Compile when a file is saved"), personal.compile_on == "save")
         self.latexmk = CheckBox(tr("Use latexmk (needs Perl)"), personal.use_latexmk)
+        self.packages = CheckBox(
+            tr("Install the LaTeX packages that are missing"), personal.install_packages
+        )
         found = toolchain.name or tr("No TeX distribution was found.")
         form.addRow(tr("Default compiler"), self.engine)
         form.addRow(tr("TeX folder"), _with_button(self.tex_folder, browse))
         form.addRow("", label(tr("In use: {name}", name=found), "muted", wraps=True))
         form.addRow(tr("Output folder"), self.output)
-        form.addRow("", self.on_save)
-        form.addRow("", self.latexmk)
+        for option in (self.on_save, self.packages, self.latexmk):
+            form.addRow("", option)
 
     def _add_spelling(self, personal: Settings) -> None:
         form = self._page(tr("Spelling"))
@@ -314,6 +317,7 @@ class SettingsDialog(_Dialog):
         personal.output_folder = self.output.text().strip()
         personal.compile_on = "save" if self.on_save.isChecked() else "manual"
         personal.use_latexmk = self.latexmk.isChecked()
+        personal.install_packages = self.packages.isChecked()
         personal.spelling = self.spelling.isChecked()
         personal.spelling_languages = list(self.dictionaries.currentData())
         words = (word.strip() for word in self.words.toPlainText().splitlines())
