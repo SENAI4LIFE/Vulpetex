@@ -32,7 +32,7 @@ _MISSING: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
     (re.compile(r"I can't find file [`']([^'\n]+)'"), ("{}",)),
     (re.compile(r"I couldn't open style file (\S+)"), ("{}",)),
     (re.compile(r"looked for files named (\S+\.code\.tex)"), ("{}",)),
-    (re.compile(r"language definition file (\S+\.ldf)"), ("{}",)),
+    (re.compile(r"babel Error: Unknown option [`']([^'\n]+)'"), ("{}.ldf",)),
     (re.compile(r"biblatex Error: Style '([^'\n]+)' not found"), ("{}.bbx", "{}.cbx")),
     (re.compile(r"=(\S+) at \S+ not loadable: Metric"), ("{}.tfm",)),
     (re.compile(r"Unable to find TFM file \"([^\"\n]+)\""), ("{}.tfm",)),

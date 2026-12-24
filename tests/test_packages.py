@@ -49,10 +49,11 @@ def installs(*names: str) -> tuple[str, int, str]:
         ("./a.tex:2: I can't find file `pgflibraryx.code.tex'.", {"pgflibraryx.code.tex"}),
         ("I couldn't open style file abntex2-alf.bst\n---line 2 of file a.aux", {"abntex2-alf.bst"}),
         (
-            "Package babel Error: Unknown option 'brazil'. Either you misspelled it\n"
+            "Package babel Error: Unknown option `brazil'. Either you misspelled it\n"
             "(babel)                or the language definition file brazil.ldf\n",
             {"brazil.ldf"},
         ),
+        ("babel.sty:4485: Package babel Error: Unknown option 'english'.", {"english.ldf"}),
         ("Package biblatex Error: Style 'abnt' not found.", {"abnt.bbx", "abnt.cbx"}),
         ("Font \\x=ptmr8t at 10.0pt not loadable: Metric (TFM) file not found.", {"ptmr8t.tfm"}),
         ("LaTeX Font Info:    No file T1phv.fd. on input line 3.", {"t1phv.fd"}),
