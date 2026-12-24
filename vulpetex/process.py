@@ -1,0 +1,127 @@
+"""Running external programs.
+
+Programs are started without a shell and with a list of arguments, so nothing in a file name is
+interpreted. They get no input, because a TeX program that waits for an answer would hang, and
+their whole process tree dies when a compilation is cancelled.
+
+A packaged program carries its own libraries and announces them to child processes. The child
+environment removes that, or TeX would load libraries meant for Vulpetex.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import ctypes
+import os
+import signal
+import subprocess
+import sys
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
+
+
+def child_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Return the environment for an external program, with ``extra`` applied on top."""
+    environment = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        for name in ("LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):
+            environment.pop(name, None)
+        original = environment.pop("LD_LIBRARY_PATH_ORIG", None)
+        if original:
+            environment["LD_LIBRARY_PATH"] = original
+        folders = environment.get("PATH", "").split(os.pathsep)
+        bundle = getattr(sys, "_MEIPASS", None)
+        environment["PATH"] = os.pathsep.join(folder for folder in folders if folder != bundle)
+    environment.update(extra or {})
+    return environment
+
+
+@contextlib.contextmanager
+def system_libraries() -> Iterator[None]:
+    """Restore the default Windows library search while a child process starts."""
+    folder = getattr(sys, "_MEIPASS", None)
+    if not WINDOWS or folder is None:
+        yield
+        return
+    kernel = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    kernel.SetDllDirectoryW(None)
+    try:
+        yield
+    finally:
+        kernel.SetDllDirectoryW(folder)
+
+
+def _options() -> dict[str, object]:
+    """Keep Windows from flashing a console and give the child its own process group."""
+    if WINDOWS:
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}  # type: ignore[attr-defined]
+    return {"start_new_session": True}
+
+
+class Process:
+    """One external program whose output is read line by line."""
+
+    def __init__(
+        self, command: Sequence[str | Path], cwd: Path, extra: Mapping[str, str] | None = None
+    ) -> None:
+        with system_libraries():
+            self._popen = subprocess.Popen(
+                [str(part) for part in command],
+                cwd=cwd,
+                env=child_environment(extra),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                **_options(),
+            )
+
+    def wait(self, on_output: Callable[[str], None]) -> int:
+        """Pass the output to ``on_output`` as it arrives and return the exit code."""
+        stream = self._popen.stdout
+        assert stream is not None
+        with stream:
+            for line in iter(stream.readline, b""):
+                on_output(line.decode("utf-8", "replace"))
+        return self._popen.wait()
+
+    def kill(self) -> None:
+        """Stop the program and everything it started."""
+        if self._popen.poll() is not None:
+            return
+        if WINDOWS:
+            taskkill = Path(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "taskkill.exe")
+            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                subprocess.run(
+                    [str(taskkill), "/F", "/T", "/PID", str(self._popen.pid)],
+                    capture_output=True,
+                    timeout=10,
+                    check=False,
+                    **_options(),
+                )
+        else:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(self._popen.pid, signal.SIGKILL)
+        with contextlib.suppress(OSError):
+            self._popen.kill()
+
+
+def capture(command: Sequence[str | Path], cwd: Path, timeout: float) -> str:
+    """Return the output of a short command, or an empty string when it fails to run."""
+    try:
+        with system_libraries():
+            result = subprocess.run(
+                [str(part) for part in command],
+                cwd=cwd,
+                env=child_environment(),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=timeout,
+                check=False,
+                **_options(),
+            )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout.decode("utf-8", "replace")
