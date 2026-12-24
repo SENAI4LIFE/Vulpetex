@@ -24,6 +24,7 @@ from pathlib import Path
 START_SECONDS = 90
 STABLE_SECONDS = 5
 INSTALL_SECONDS = 1500
+SHOWN_LINES = 80
 DOCUMENT = """\\documentclass{article}
 \\usepackage{lipsum}
 \\begin{document}
@@ -51,10 +52,20 @@ def check_window(program: Path, project: Path, environment: dict[str, str]) -> N
 
 
 def check_tex(program: Path, project: Path, environment: dict[str, str]) -> None:
-    for command in (["--install-tex"], ["--build", project]):
-        subprocess.run([program, *command], env=environment, check=True, timeout=INSTALL_SECONDS)
-    if not (project / "build" / "main.pdf").is_file():
-        raise SystemExit("The program did not write the PDF.")
+    subprocess.run([program, "--install-tex"], env=environment, check=True, timeout=INSTALL_SECONDS)
+    build = subprocess.run([program, "--build", project], env=environment, timeout=INSTALL_SECONDS)
+    if build.returncode or not (project / "build" / "main.pdf").is_file():
+        show_logs(project)
+        raise SystemExit("The program did not compile the document.")
+
+
+def show_logs(project: Path) -> None:
+    """Print the end of what TeX wrote: a program without a console on Windows says nothing."""
+    miktex = Path(os.environ.get("LOCALAPPDATA", ""), "MiKTeX", "miktex", "log")
+    for log in (project / "build" / "main.log", *sorted(miktex.glob("*.log"))):
+        if log.is_file():
+            lines = log.read_text("utf-8", "replace").splitlines()
+            print(f"== {log}", *lines[-SHOWN_LINES:], sep="\n")
 
 
 def main() -> None:
