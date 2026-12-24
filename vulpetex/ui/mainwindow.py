@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMenu,
-    QMessageBox,
     QSplitter,
     QStackedWidget,
     QTabWidget,
@@ -44,7 +43,14 @@ from ..structure import CITATION_COMMANDS, GRAPHICS_COMMANDS, REFERENCE_COMMANDS
 from ..synctex import refine
 from ..vocabulary import environment_snippet
 from . import desktop, theme
-from .dialogs import HOMEPAGE, AboutDialog, ProjectDialog, SettingsDialog, StatisticsDialog
+from .dialogs import (
+    COMPILATION_PAGE,
+    HOMEPAGE,
+    AboutDialog,
+    ProjectDialog,
+    SettingsDialog,
+    StatisticsDialog,
+)
 from .editor import CodeEditor
 from .editorarea import EditorArea
 from .fileactions import FileActions
@@ -58,6 +64,7 @@ from .references import ReferencesPanel
 from .searchpanel import SearchPanel
 from .startpage import StartPage
 from .symbolpanel import SymbolsPanel
+from .texdialog import TexDialog
 from .widgets import button, confirm, refresh_icons, show_error, shown_name, spacer
 from .workspace import Workspace
 
@@ -96,6 +103,10 @@ class MainWindow(QMainWindow):
         self.output = OutputPanel()
         self._project_actions: list[QAction] = []
         self._icon_names: dict[QAction, str] = {}
+        self._waits_for_tools = ""
+        self._offers_tex = workspace.settings.offers_tex
+        self._compiles_with_tex = False
+        self._tex: TexDialog | None = None
         self._build_layout()
         self._build_menus()
         self._build_toolbar()
@@ -583,6 +594,7 @@ class MainWindow(QMainWindow):
         for action in self._project_actions:
             action.setEnabled(True)
         self.stop_action.setEnabled(False)
+        self._waits_for_tools = ""
         self.pages.setCurrentWidget(self.work)
         self.toolbar.show()
         self.statusBar().show()
@@ -664,21 +676,34 @@ class MainWindow(QMainWindow):
         Without ``asked`` the compilation follows a save, so what prevents it is told in the
         status bar: a dialog would interrupt the person at every save.
         """
-        if self.workspace.project is None:
+        work = self.workspace
+        if work.project is None:
             return
-        if self.workspace.document is None:
+        if work.document is None:
             self.tell(tr("This folder has no LaTeX document yet."), lasts=True)
             return
-        if missing := self.workspace.missing_tools():
-            if asked:
-                QMessageBox.information(self, tr("TeX was not found"), missing)
-            else:
-                self.tell(missing, lasts=True)
+        if not self.area.save_all():
             return
-        if self.area.save_all():
-            self.workspace.refresh()
-            if self._has_trust(asks=asked):
-                self.workspace.build()
+        work.refresh()
+        if not work.toolchain:
+            self._wait_for_tools(asked=asked)
+        elif self._has_trust(asks=asked):
+            work.build()
+
+    def _wait_for_tools(self, *, asked: bool) -> None:
+        """Compile when TeX is found: it may still be searched, or have just been installed."""
+        work = self.workspace
+        if self._tex is not None and self._tex.is_busy:
+            self._compiles_with_tex = self._compiles_with_tex or asked
+            self.tell(tr("The document will be compiled when TeX is installed."), lasts=True)
+            return
+        if work.has_searched_tools:
+            if not asked:
+                self.tell(work.missing_tools(), lasts=True)
+                return
+            work.find_toolchain()
+        self._waits_for_tools = "asked" if asked else self._waits_for_tools or "saved"
+        self.tell(tr("Looking for TeX…"), lasts=True)
 
     def _has_trust(self, *, asks: bool) -> bool:
         """Ask the user to trust the project when its compiler needs that; return the answer."""
@@ -779,7 +804,35 @@ class MainWindow(QMainWindow):
             self._message_timer.start()
 
     def _toolchain_found(self) -> None:
+        waits, self._waits_for_tools = self._waits_for_tools, ""
+        offers, self._offers_tex = self._offers_tex, False
         self._show_state()
+        if waits and self.workspace.toolchain:
+            self.compile(asked=waits == "asked")
+        elif not self.workspace.toolchain and (offers or waits == "asked"):
+            self._offer_tex(compiles=waits == "asked")
+
+    def _offer_tex(self, *, compiles: bool) -> None:
+        """Offer to install TeX; ``compiles`` tells that the document waits for it."""
+        self._compiles_with_tex = compiles
+        if self._tex is None:
+            self._tex = TexDialog(self)
+            self._tex.ended.connect(self._tex_ended)
+            self._tex.declined.connect(self._tex_declined)
+            self._tex.folder_requested.connect(lambda: self.open_settings(COMPILATION_PAGE))
+        self._tex.show()
+        self._tex.raise_()
+        self._tex.activateWindow()
+
+    def _tex_ended(self, was_installed: bool) -> None:
+        if was_installed and self._compiles_with_tex:
+            self._waits_for_tools = "asked"
+        self.workspace.find_toolchain()
+
+    def _tex_declined(self) -> None:
+        """Do not offer TeX at the next start; compiling still does."""
+        self.workspace.settings.offers_tex = False
+        self.workspace.save_settings()
 
     def locate(self) -> None:
         """Show in the PDF what the line of the cursor produced."""
@@ -1019,9 +1072,10 @@ class MainWindow(QMainWindow):
         ]
         Palette(self, tr("Type the name of a file"), choices).exec()
 
-    def open_settings(self) -> None:
+    def open_settings(self, page: int = 0) -> None:
         personal = self.workspace.settings
         dialog = SettingsDialog(self, personal, self.workspace.toolchain)
+        dialog.tabs.setCurrentIndex(page)
         if not dialog.exec():
             return
         folder, output = personal.tex_folder, personal.output_folder
@@ -1130,9 +1184,14 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self, lambda: self.open_path(path))
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        if not self.area.close_all():
+        installs = self._tex is not None and self._tex.is_busy
+        title, action = tr("Stop the installation of TeX?"), tr("Stop and quit")
+        text = tr("TeX is still being installed. What was downloaded so far will be deleted.")
+        if (installs and not confirm(self, title, text, action)) or not self.area.close_all():
             event.ignore()
             return
+        if installs:
+            self._tex.abandon()
         self.workspace.cancel()
         self._remember_window()
         self.workspace.save_settings()

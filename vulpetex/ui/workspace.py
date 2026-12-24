@@ -65,6 +65,7 @@ class Workspace(QObject):
         self.speller = spelling.Speller()
         self.toolchain = Toolchain()
         self.has_searched_tools = False
+        self._search = 0
         self.project: Project | None = None
         self.document: Document | None = None
         self.items: list[tuple[Path, bool]] = []
@@ -272,14 +273,18 @@ class Workspace(QObject):
         return self._synctex
 
     def find_toolchain(self) -> None:
-        """Look for TeX again, after a start or a change of the settings."""
-        preferred = self.settings.tex_folder
-        self._run(lambda: self._found.emit(detect(preferred)), "toolchain")
+        """Look for TeX again; only the answer of the latest search counts."""
+        self._search += 1
+        number, preferred = self._search, self.settings.tex_folder
+        self.has_searched_tools = False
+        self._run(lambda: self._found.emit((number, detect(preferred))), "toolchain")
 
-    def _toolchain_done(self, toolchain: Toolchain) -> None:
-        self.toolchain = toolchain
-        self.has_searched_tools = True
-        self.toolchain_found.emit()
+    def _toolchain_done(self, answer: tuple[int, Toolchain]) -> None:
+        number, toolchain = answer
+        if number == self._search:
+            self.toolchain = toolchain
+            self.has_searched_tools = True
+            self.toolchain_found.emit()
 
     def spelling_languages(self) -> list[str]:
         """Return the dictionaries for the document: the chosen ones or the ones it declares."""
@@ -330,7 +335,4 @@ class Workspace(QObject):
         """Return why nothing can be compiled, or an empty string."""
         if not self.has_searched_tools or self.toolchain:
             return ""
-        return tr(
-            "No TeX distribution was found. Install TeX Live or MiKTeX to compile; if one is "
-            "already installed, choose its folder in the settings."
-        )
+        return tr("TeX was not found. Press F5 to install it, or choose its folder in the settings.")

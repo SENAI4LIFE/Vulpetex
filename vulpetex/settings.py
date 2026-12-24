@@ -29,7 +29,10 @@ TAB_WIDTHS = range(1, 9)
 
 @dataclass
 class Settings:
-    """``language`` empty follows the system; ``tex_folder`` empty searches for TeX."""
+    """``language`` empty follows the system; ``tex_folder`` empty searches for TeX.
+
+    ``offers_tex`` tells whether the program may offer to install TeX when it starts.
+    """
 
     language: str = ""
     theme: str = "system"

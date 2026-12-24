@@ -42,6 +42,7 @@ from . import desktop, theme
 from .widgets import CheckBox, ComboBox, SpinBox, button, label
 
 HOMEPAGE = "https://github.com/SENAI4LIFE/Vulpetex"
+COMPILATION_PAGE = 2
 
 
 def slug(text: str) -> str:

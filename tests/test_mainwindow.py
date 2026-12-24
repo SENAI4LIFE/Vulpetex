@@ -20,13 +20,15 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
     QLabel,
-    QMessageBox,
     QPushButton,
 )
 
 from vulpetex import i18n, settings
 from vulpetex.build import BuildResult, Status
+from vulpetex.errors import InstallError
+from vulpetex.installer import MIKTEX
 from vulpetex.problems import Problem, Severity
+from vulpetex.process import Cancelled
 from vulpetex.symbols import Symbol
 from vulpetex.toolchain import Toolchain
 from vulpetex.ui import (
@@ -37,6 +39,7 @@ from vulpetex.ui import (
     failures,
     fileactions,
     insertions,
+    texdialog,
     theme,
     workspace,
 )
@@ -308,17 +311,6 @@ def test_the_enter_key_accepts_only_when_it_may(window: MainWindow) -> None:
         assert confirm(window, "Title", "Text", "Do", enter_accepts=enter_accepts) is enter_accepts
 
 
-def test_compiling_without_tex_explains_what_to_install(
-    window: MainWindow, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    shown = []
-    monkeypatch.setattr(QMessageBox, "information", lambda *args: shown.append(args[2]))
-    window.workspace.toolchain = Toolchain()
-    window.compile()
-    assert "TeX Live" in shown[0]
-    assert not window.workspace.is_building
-
-
 def test_a_save_during_a_compilation_compiles_again(
     window: MainWindow, fake_builds: list[object], wait: Callable[..., None]
 ) -> None:
@@ -347,6 +339,46 @@ def test_an_internal_error_ends_the_compilation(
     assert window.build_button.text() == "Compile"
 
 
+@pytest.fixture
+def tools(window: MainWindow, monkeypatch: pytest.MonkeyPatch) -> dict[str, Toolchain]:
+    """Start without TeX; the searches find the value of ``found``."""
+    result = {"found": Toolchain()}
+    monkeypatch.setattr(workspace, "detect", lambda _folder: result["found"])
+    monkeypatch.setattr(texdialog, "distribution", lambda: MIKTEX)
+    window.workspace.toolchain = Toolchain()
+    return result
+
+
+TEX = Toolchain("MiKTeX 26.4", {"pdflatex": Path("/tex/pdflatex")})
+
+
+def test_a_compilation_waits_for_the_search_for_tex(
+    window: MainWindow,
+    fake_builds: list[object],
+    tools: dict[str, Toolchain],
+    wait: Callable[..., None],
+) -> None:
+    window.workspace.has_searched_tools = False
+    window.compile()
+    assert not window.workspace.is_building
+    assert "Looking for TeX" in window.state.text()
+    fake_builds.append((Status.SUCCESS, []))
+    tools["found"] = TEX
+    window.workspace.find_toolchain()
+    wait(lambda: not fake_builds and not window.workspace.is_building)
+    assert window.pdf.has_pdf()
+
+
+def test_a_save_without_tex_does_not_interrupt(
+    window: MainWindow, tools: dict[str, Toolchain], wait: Callable[..., None]
+) -> None:
+    window.on_save.trigger()
+    window.save_action.trigger()
+    QTest.qWait(50)
+    assert "TeX was not found" in window.state.text()
+    assert window._tex is None
+
+
 def test_a_save_does_not_ask_for_trust(
     window: MainWindow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -356,6 +388,97 @@ def test_a_save_does_not_ask_for_trust(
     window.save_action.trigger()
     assert "Press F5" in window.state.text()
     assert not window.workspace.is_building
+
+
+@pytest.fixture
+def installations(
+    monkeypatch: pytest.MonkeyPatch, tools: dict[str, Toolchain]
+) -> list[Exception | None]:
+    """Replace the installer; the list holds how each installation ends, ``None`` when well."""
+    outcomes: list[Exception | None] = []
+
+    class Installer:
+        def __init__(self, *listeners: Callable) -> None:
+            self.listeners = listeners
+
+        def cancel(self) -> None:
+            outcomes.insert(0, Cancelled())
+
+        def install(self) -> None:
+            for listener, value in zip(self.listeners, ("Downloading", "a.tar", 0.5), strict=True):
+                listener(value)
+            while not outcomes:
+                QTest.qSleep(5)
+            if outcome := outcomes.pop(0):
+                raise outcome
+            tools["found"] = TEX
+
+    monkeypatch.setattr(texdialog, "Installer", Installer)
+    return outcomes
+
+
+def test_compiling_without_tex_offers_to_install_it(
+    window: MainWindow,
+    installations: list[Exception | None],
+    fake_builds: list[object],
+    wait: Callable[..., None],
+) -> None:
+    window.compile()
+    wait(lambda: window._tex is not None and window._tex.isVisible())
+    dialog = window._tex
+    assert "MiKTeX" in dialog.text.text()
+    assert not dialog.bar.isVisible()
+    dialog.start.click()
+    wait(lambda: dialog.bar.value() == 50)
+    assert (dialog.step.text(), dialog.detail.text()) == ("Downloading", "a.tar")
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    window.compile()
+    assert dialog.isVisible()
+    assert "will be compiled when TeX is installed" in window.state.text()
+    installations.append(InstallError("no network"))
+    wait(lambda: dialog.error.isVisible())
+    assert dialog.error.text() == "no network"
+    installations.append(None)
+    fake_builds.append((Status.SUCCESS, []))
+    dialog.start.click()
+    wait(lambda: not fake_builds and not window.workspace.is_building)
+    assert not dialog.isVisible()
+    assert window.pdf.has_pdf()
+
+
+def test_the_offer_at_the_start_is_not_repeated_after_a_refusal(
+    start: Callable[[], MainWindow], tools: dict[str, Toolchain], wait: Callable[..., None]
+) -> None:
+    first = start()
+    first.workspace.find_toolchain()
+    wait(lambda: first._tex is not None)
+    first._tex.later.click()
+    assert not first._tex.isVisible()
+    second = start()
+    second.workspace.find_toolchain()
+    wait(lambda: second.workspace.has_searched_tools)
+    assert second._tex is None
+    first.workspace.find_toolchain()
+    QTest.qWait(50)
+    assert not first._tex.isVisible()
+
+
+def test_quitting_stops_the_installation(
+    window: MainWindow, installations: list[Exception | None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window._offer_tex(compiles=False)
+    window._tex.start.click()
+    answers = [False, True]
+    monkeypatch.setattr("vulpetex.ui.mainwindow.confirm", lambda *_: answers.pop(0))
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert not event.isAccepted()
+    assert window._tex.is_busy
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert event.isAccepted()
+    assert not window._tex.is_busy
+    assert not window._tex._thread.is_alive()
 
 
 def test_closing_the_project_during_a_build_ignores_its_result(

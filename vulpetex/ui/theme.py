@@ -240,6 +240,9 @@ QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {theme.mute
   border-radius: 4px; background: {theme.surface}; }}
 QCheckBox::indicator:checked {{ background: {theme.accent}; border-color: {theme.accent}; }}
 QCheckBox::indicator:focus {{ border-color: {theme.accent}; }}
+QProgressBar {{ background: {theme.border}; border: none; border-radius: 3px; min-height: 6px;
+  max-height: 6px; }}
+QProgressBar::chunk {{ background: {theme.accent}; border-radius: 3px; }}
 QSlider::groove:horizontal {{ background: {theme.border}; height: 4px; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {theme.accent}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {theme.accent}; width: 14px; height: 14px;

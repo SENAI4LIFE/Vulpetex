@@ -29,6 +29,8 @@ their file, line and usual cause.
 - **Compile**: pdfLaTeX, XeLaTeX or LuaLaTeX, repeated only while references change, with
   BibTeX, Biber and makeindex when the document uses them. The PDF opens beside the source, and
   each one leads to the matching place in the other.
+- **Install**: on a computer without TeX, the program offers to install it for your user only.
+  The LaTeX packages that a document uses and the computer lacks are installed while it compiles.
 - **Organize**: templates for articles, reports, books, ABNT academic works, presentations,
   letters and exercise lists; pins and tags for projects; renaming a file, a label or a citation
   key also changes the files that mention it; search and replace in the whole project; import
@@ -38,14 +40,15 @@ their file, line and usual cause.
 
 The interface is in English and Brazilian Portuguese, with a light and a dark theme.
 
-Vulpetex does not include LaTeX itself, does not synchronize files and does not let several
-people edit at the same time. It sends nothing to the internet.
+Vulpetex does not synchronize files and does not let several people edit at the same time. It uses
+the internet only to install TeX and LaTeX packages; your documents stay on the computer.
 
 ## Requirements
 
 - Windows 10 (version 1809) or newer, 64-bit, or a 64-bit Linux desktop
-- A TeX distribution: [MiKTeX](https://miktex.org/download) or
-  [TeX Live](https://tug.org/texlive/)
+- A TeX distribution, [MiKTeX](https://miktex.org/download) or
+  [TeX Live](https://tug.org/texlive/); without one, the program offers to
+  [install it](#tex-and-latex-packages)
 - Python 3.11 to 3.15, only when installing from the source
 
 ## Installation
@@ -70,16 +73,6 @@ vulpetexw
 
 ### Linux
 
-On Debian and Ubuntu, these packages cover every template of the program:
-
-```
-sudo apt install biber latexmk lmodern tex-gyre texlive-bibtex-extra \
-  texlive-fonts-recommended texlive-lang-portuguese texlive-latex-extra texlive-luatex \
-  texlive-plain-generic texlive-publishers texlive-science texlive-xetex
-```
-
-Figures in EPS also need `ghostscript` and `texlive-font-utils`.
-
 From the source, with a menu entry for the desktop:
 
 ```
@@ -96,12 +89,37 @@ The [Package workflow](https://github.com/SENAI4LIFE/Vulpetex/actions/workflows/
 also builds `Vulpetex-linux-x64.tar.gz`, a folder that needs no Python. It runs on systems at
 least as recent as Ubuntu 24.04 (glibc 2.39).
 
+### TeX and LaTeX packages
+
+When the computer has no TeX, a window offers to install it, without administrator rights:
+
+| System  | Distribution                                                                       | Folder                           | Download |
+| ------- | ---------------------------------------------------------------------------------- | -------------------------------- | -------- |
+| Windows | [MiKTeX](https://miktex.org/)                                                      | `%LOCALAPPDATA%\Programs\MiKTeX` | 215 MB   |
+| Linux   | [TinyTeX](https://yihui.org/tinytex/), a small [TeX Live](https://tug.org/texlive/) | `~/.TinyTeX`                     | 55 MB    |
+
+`vulpetex --install-tex` does the same without a window. TinyTeX needs Perl.
+
+LaTeX packages that are missing are installed while a document compiles, with MiKTeX and with any
+TeX Live in a folder of your user. *Settings > Compilation* turns this off. A TeX Live of the
+system is left to its package manager; on Debian and Ubuntu, these packages cover every template
+of the program:
+
+```
+sudo apt install biber latexmk lmodern tex-gyre texlive-bibtex-extra \
+  texlive-fonts-recommended texlive-lang-portuguese texlive-latex-extra texlive-luatex \
+  texlive-plain-generic texlive-publishers texlive-science texlive-xetex
+```
+
+Figures in EPS also need `ghostscript` and `texlive-font-utils`.
+
 ## Usage
 
 ```
 vulpetex                 open the window with the last project
 vulpetex PATH            open a project folder or a .tex file
 vulpetex --build PATH    compile without a window; the exit code is 0 when there is no error
+vulpetex --install-tex   install TeX for the current user, unless the computer has one
 ```
 
 `--build --trust` also compiles documents that need the permission described in

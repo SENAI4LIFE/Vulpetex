@@ -286,6 +286,8 @@ TEXTS = {
     "Insert figure": "Inserir figura",
     "Insert in the document": "Inserir no documento",
     "Insert table": "Inserir tabela",
+    "Install": "Instalar",
+    "Install TeX": "Instalar o TeX",
     "Install the LaTeX packages that are missing": "Instalar os pacotes LaTeX que faltarem",
     "Installing {name}…": "Instalando {name}…",
     "Institution": "Instituição",
@@ -294,6 +296,7 @@ TEXTS = {
     "Invalid": "Inválida",
     "Invalid regular expression: {reason}": "Expressão regular inválida: {reason}",
     "Invalid replacement: {reason}": "Substituição inválida: {reason}",
+    "It is already installed…": "Já está instalado…",
     "Italic": "Itálico",
     "Items can appear one at a time.": "Os itens podem aparecer um de cada vez.",
     "Journal": "Revista",
@@ -335,6 +338,7 @@ TEXTS = {
         "As listas só aceitam texto depois de um \\item, e \\item só funciona dentro de uma lista.",
     "Ln {line}, Col {column}": "Lin {line}, Col {column}",
     "Load the other version": "Carregar a outra versão",
+    "Looking for TeX…": "Procurando o TeX…",
     "LuaLaTeX and packages such as minted need this permission (shell escape). A document that has it can run any program on this computer, so give it only to files you trust.":
         "O LuaLaTeX e pacotes como o minted precisam desta permissão (shell escape). Um documento com ela pode executar qualquer programa neste computador; conceda-a apenas a arquivos em que você confia.",
     "LuaLaTeX lets a document change and delete files on this computer, so it only compiles projects that you trust.":
@@ -397,8 +401,6 @@ TEXTS = {
     "No results": "Sem resultados",
     "No suggestions": "Sem sugestões",
     "No TeX distribution was found.": "Nenhuma distribuição TeX foi encontrada.",
-    "No TeX distribution was found. Install TeX Live or MiKTeX to compile; if one is already installed, choose its folder in the settings.":
-        "Nenhuma distribuição TeX foi encontrada. Instale o TeX Live ou o MiKTeX para compilar; se já houver uma instalada, escolha a pasta dela nas configurações.",
     "(no title)": "(sem título)",
     "Not cited in the document": "Não citada no documento",
     "Not now": "Agora não",
@@ -422,6 +424,7 @@ TEXTS = {
     "Open folder…": "Abrir pasta…",
     "Open in another program": "Abrir em outro programa",
     "Open in the .bib file": "Abrir no arquivo .bib",
+    "Open its page": "Abrir a página",
     "Open the last project when the program starts": "Abrir o último projeto ao iniciar o programa",
     "Open the log file": "Abrir o arquivo de log",
     "OpenType mathematical fonts": "Fontes matemáticas OpenType",
@@ -572,6 +575,9 @@ TEXTS = {
     "Statistics": "Estatísticas",
     "Statistics…": "Estatísticas…",
     "Stop": "Parar",
+    "Stop and quit": "Parar e sair",
+    "Stop the installation of TeX?": "Parar a instalação do TeX?",
+    "Stopping…": "Parando…",
     "Structure": "Estrutura",
     "Subsection": "Subseção",
     "Subsubsection": "Subsubseção",
@@ -591,7 +597,14 @@ TEXTS = {
     "Technical report": "Relatório técnico",
     "Template": "Modelo",
     "TeX folder": "Pasta do TeX",
-    "TeX was not found": "O TeX não foi encontrado",
+    "TeX is still being installed. What was downloaded so far will be deleted.":
+        "O TeX ainda está sendo instalado. O que já foi baixado será apagado.",
+    "TeX turns the documents into PDF, and it was not found on this computer. Install TeX Live with the program manager of your system.":
+        "O TeX transforma os documentos em PDF e não foi encontrado neste computador. Instale o TeX Live com o gerenciador de programas do seu sistema.",
+    "TeX turns the documents into PDF, and it was not found on this computer. Vulpetex can install {name} now, only for your user: about {size} MB are downloaded and it takes a few minutes. You can go on working meanwhile.":
+        "O TeX transforma os documentos em PDF e não foi encontrado neste computador. O Vulpetex pode instalar o {name} agora, só para o seu usuário: são cerca de {size} MB de download e leva alguns minutos. Você pode continuar trabalhando enquanto isso.",
+    "TeX was not found. Press F5 to install it, or choose its folder in the settings.":
+        "O TeX não foi encontrado. Pressione F5 para instalar, ou escolha a pasta dele nas configurações.",
     "Text around figures": "Texto em volta das figuras",
     "Text in columns": "Texto em colunas",
     "Text on the left side.": "Texto do lado esquerdo.",
@@ -620,6 +633,8 @@ TEXTS = {
         "A fonte atual não tem este caractere. Escolha outra fonte ou outro símbolo.",
     "The document has no references yet. Add the first one with +.":
         "O documento ainda não tem referências. Adicione a primeira com +.",
+    "The document will be compiled when TeX is installed.":
+        "O documento será compilado quando o TeX estiver instalado.",
     "The downloaded file is not the expected one, so it was not used.":
         "O arquivo baixado não é o esperado, por isso não foi usado.",
     "The file is damaged: invalid text encoding.":
@@ -632,6 +647,8 @@ TEXTS = {
     "The installation ended without a program that compiles.":
         "A instalação terminou sem um programa que compile.",
     "The installation failed: {reason}": "A instalação falhou: {reason}",
+    "The installation stopped because of an internal error.":
+        "A instalação parou por causa de um erro interno.",
     "The key “{key}” is used by more than one entry.":
         "A chave “{key}” é usada por mais de uma entrada.",
     "The key needs letters or digits and cannot have spaces, commas or braces.":
