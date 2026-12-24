@@ -43,6 +43,11 @@ def folder(tmp_path: Path) -> Path:
     return result
 
 
+def builder(tools: Toolchain) -> Builder:
+    """Return a builder that prints what the programs say, which pytest shows after a failure."""
+    return Builder(tools, on_output=lambda text: print(text, end=""))
+
+
 def document(body: str, preamble: str = "") -> str:
     return f"\\documentclass{{article}}\n{preamble}\n\\begin{{document}}\n{body}\n\\end{{document}}\n"
 
@@ -50,7 +55,7 @@ def document(body: str, preamble: str = "") -> str:
 def compile_text(tools: Toolchain, folder: Path, source: str, **options: object) -> BuildResult:
     root = folder / "main.tex"
     root.write_text(source, encoding="utf-8")
-    return Builder(tools).build(BuildRequest(root, **options))
+    return builder(tools).build(BuildRequest(root, **options))
 
 
 def shown(problems: list[Problem]) -> list[tuple[str, int, str]]:
@@ -68,7 +73,7 @@ def test_every_template_compiles(tools: Toolchain, tmp_path: Path) -> None:
         templates.create(template, folder, "Um título & 50% de_teste", "José #1", language)
         project, index = Project(folder), SourceIndex()
         request = project.request(project.main_file(None, index), index, Settings())
-        return folder.name, Builder(tools).build(request)
+        return folder.name, builder(tools).build(request)
 
     jobs = [
         (number, template, language)
@@ -139,7 +144,7 @@ def test_every_file_name_may_have_accents(tools: Toolchain, folder: Path, progra
         source = document(included + "\\printbibliography", preamble)
     root = folder / "Relatório técnico.tex"
     root.write_text(source, encoding="utf-8")
-    result = Builder(tools).build(BuildRequest(root))
+    result = builder(tools).build(BuildRequest(root))
     assert (result.status, shown(result.problems)) == (Status.SUCCESS, [])
     assert "Knuth" in root.with_name("build").joinpath("Relatório técnico.bbl").read_text("utf-8")
     links = SyncTex.load(result.pdf, folder)
@@ -160,10 +165,10 @@ def test_errors_point_at_their_lines(tools: Toolchain, folder: Path) -> None:
 
 def test_an_endless_document_can_be_stopped(tools: Toolchain, folder: Path) -> None:
     (folder / "main.tex").write_text(document("\\loop\\iftrue\\repeat"))
-    builder = Builder(tools)
-    threading.Timer(2, builder.cancel).start()
+    endless = builder(tools)
+    threading.Timer(2, endless.cancel).start()
     started = time.monotonic()
-    result = builder.build(BuildRequest(folder / "main.tex"))
+    result = endless.build(BuildRequest(folder / "main.tex"))
     assert result.status is Status.CANCELLED
     assert time.monotonic() - started < 10
 

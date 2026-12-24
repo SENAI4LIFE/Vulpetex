@@ -108,6 +108,9 @@ jobs:
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
       - name: Test
         run: python -m pytest -m tex -k "not completion and not providers" tests/test_tex.py
+      - name: Show the logs of MiKTeX
+        if: failure()
+        run: tail --lines=60 "$LOCALAPPDATA"/MiKTeX/miktex/log/*.log
 
   lint:
     runs-on: ubuntu-latest
