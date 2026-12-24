@@ -134,8 +134,8 @@ languages to the spelling checker.
 ### Projects from other people
 
 A LaTeX document can run programs. Unless you mark a project as trusted in its settings, external
-programs stay disabled (`-shell-escape` is not used), a `latexmkrc` in the project is ignored, and
-programs found inside the project are never started.
+programs stay disabled (`-shell-escape` is not used), a `latexmkrc` or a `biber.conf` in the
+project is ignored, and programs found inside the project are never started.
 
 ### Limits
 

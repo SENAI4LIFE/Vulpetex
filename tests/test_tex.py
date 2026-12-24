@@ -208,6 +208,26 @@ def test_a_project_cannot_replace_a_program(
     assert not list(folder.rglob("hacked.txt"))
 
 
+@pytest.mark.parametrize("latexmk", [False, True])
+def test_a_project_cannot_configure_the_programs(
+    tools: Toolchain, folder: Path, latexmk: bool
+) -> None:
+    """These files choose the command that converts a figure and the file that Biber writes."""
+    outside = folder.parent / "outside.txt"
+    (folder / "dvipdfmx.cfg").write_text('D "echo x > hacked.txt"\n')
+    (folder / "biber.conf").write_text(f"<config><output_file>{outside}</output_file></config>")
+    (folder / "figure.eps").write_text(FIGURE)
+    (folder / "refs.bib").write_text("@book{a, author={A B}, title={C}, year={1984}}\n")
+    source = document(
+        "\\cite{a}\\includegraphics{figure.eps}\\printbibliography",
+        "\\usepackage{graphicx}\\usepackage{biblatex}\\addbibresource{refs.bib}",
+    )
+    result = compile_text(tools, folder, source, engine="xelatex", use_latexmk=latexmk)
+    assert (folder / "build" / "main.bbl").is_file(), shown(result.problems)
+    assert not outside.exists()
+    assert not list(folder.rglob("hacked.txt"))
+
+
 LOCAL = {
     *("addlegendentry", "addplot", "axis", "columncolor", "coordinate", "draw", "node", "path"),
     *("choice", "CorrectChoice", "question", "part", "subpart", "subsubpart"),

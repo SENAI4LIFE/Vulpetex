@@ -11,7 +11,8 @@ and not a requirement.
 Security boundary: a document can be hostile. Unless the user trusts the project,
 
 * the engine keeps its default restricted mode, without ``-shell-escape``;
-* ``latexmk`` does not read the ``latexmkrc`` of the project, which is a Perl program;
+* ``latexmk`` does not read the ``latexmkrc`` of the project, which is a Perl program, and Biber
+  does not read its ``biber.conf``, which chooses the file to write;
 * names read from auxiliary files are used only when they are plain file names.
 """
 
@@ -334,7 +335,7 @@ class _Job:
         if self.folder:
             options.append(f"-outdir={self.folder}")
         if not self.request.trusted:
-            options.append("-norc")
+            options += ["-norc", "-e", "$biber = 'biber --noconf %O %S'"]
             personal = Path.home() / ".latexmkrc"
             if personal.is_file():
                 options += ["-r", str(personal)]
@@ -443,7 +444,8 @@ class _Job:
             digest = _digest(data, *self._databases(names, ""))
             if not self._changed("biber", digest, self._file(".bbl")):
                 return False
-            self._step("biber", [self._relative("")])
+            options = [] if self.request.trusted else ["--noconf"]
+            self._step("biber", [*options, self._relative("")])
             return True
         auxiliary = self._auxiliary_files()
         lines = [line for text in auxiliary.values() for line in _BIBTEX_INPUT.findall(text)]

@@ -163,6 +163,10 @@ def test_biber_runs_when_the_document_uses_biblatex(tex: FakeTex) -> None:
     tex.behaviours["biber"] = lambda folder, _run: str((folder / "main.bbl").write_text("x"))
     compile_with(tex)
     assert tex.programs == ["pdflatex", "biber", "pdflatex"]
+    assert tex.commands[1] == ["biber", "--noconf", "build/main"]
+    (tex.output / "main.bbl").unlink()
+    compile_with(tex, trusted=True)
+    assert tex.commands[-2] == ["biber", "build/main"]
 
 
 def test_an_index_is_sorted_between_the_runs(tex: FakeTex) -> None:
@@ -258,8 +262,9 @@ def test_external_programs_need_the_trust_of_the_user(tex: FakeTex) -> None:
     tex.behaviours["latexmk"] = typeset()
     compile_with(tex, use_latexmk=True)
     assert "-norc" in tex.commands[-1]
+    assert "$biber = 'biber --noconf %O %S'" in tex.commands[-1]
     compile_with(tex, use_latexmk=True, trusted=True)
-    assert "-norc" not in tex.commands[-1]
+    assert not {"-norc", "-e"} & set(tex.commands[-1])
 
 
 def test_folders_for_included_files_are_created(tex: FakeTex) -> None:
