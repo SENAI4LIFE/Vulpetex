@@ -168,6 +168,7 @@ Programs inside a project are not started in the place of the TeX programs.
 ### Limits
 
 - The word count is an estimate: text produced by macros is not counted.
+- Only the first 5000 files of a project are listed and searched.
 - Dictionaries that depend on rules for compound words, such as German, reject correct words.
 
 ## Development
