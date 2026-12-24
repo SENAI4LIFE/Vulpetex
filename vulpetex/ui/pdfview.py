@@ -45,7 +45,7 @@ from PySide6.QtGui import (
     QWheelEvent,
 )
 from PySide6.QtPdf import QPdfDocument, QPdfLinkModel, QPdfPageRenderer, QPdfSearchModel
-from PySide6.QtWidgets import QAbstractScrollArea, QMenu, QToolTip, QWidget
+from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QMenu, QToolTip, QWidget
 
 from ..errors import DocumentError
 from ..i18n import tr
@@ -487,7 +487,8 @@ class PdfView(QAbstractScrollArea):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         found = self.point_at(event.position())
         if self._selection_start and found and event.buttons() & Qt.MouseButton.LeftButton:
-            self._select(self._selection_start, found)
+            if not self._is_still_a_click(found):
+                self._select(self._selection_start, found)
             return
         if not found:
             self.viewport().setCursor(Qt.CursorShape.ArrowCursor)
@@ -495,6 +496,13 @@ class PdfView(QAbstractScrollArea):
         shape = Qt.CursorShape
         is_link = self._link_at(*found) is not None
         self.viewport().setCursor(shape.PointingHandCursor if is_link else shape.IBeamCursor)
+
+    def _is_still_a_click(self, found: tuple[int, QPointF]) -> bool:
+        """Whether the mouse was pressed on a link and has not left the place."""
+        if not self._pressed_link or self._selected_text or self._pressed_link[0] != found[0]:
+            return False
+        moved = (found[1] - self._pressed_link[1]).manhattanLength() * self._scale()
+        return moved < QApplication.startDragDistance()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._selection_start = None

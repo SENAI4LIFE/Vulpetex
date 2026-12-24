@@ -9,9 +9,10 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from vulpetex.errors import DocumentError
 from vulpetex.synctex import Box
@@ -171,6 +172,28 @@ def test_a_click_on_a_link_reports_its_address(view: PdfView, pdf: Path) -> None
     view.open(pdf)
     QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=on_screen(view, 1, 80, 67))
     assert opened == ["https://example.org/x"]
+
+
+@pytest.mark.parametrize(("distance", "follows"), [(5, True), (90, False)])
+def test_the_mouse_may_move_a_little_on_a_link(
+    view: PdfView, pdf: Path, distance: int, follows: bool
+) -> None:
+    opened = []
+    view.link_activated.connect(opened.append)
+    view.open(pdf)
+    start = QPointF(on_screen(view, 1, 80, 67))
+    end = start + QPointF(distance, 0)
+    left = Qt.MouseButton.LeftButton
+    for kind, point, held in (
+        (QEvent.Type.MouseButtonPress, start, left),
+        (QEvent.Type.MouseMove, end, left),
+        (QEvent.Type.MouseButtonRelease, end, Qt.MouseButton.NoButton),
+    ):
+        place = view.viewport().mapToGlobal(point)
+        event = QMouseEvent(kind, point, place, left, held, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(view.viewport(), event)
+    assert bool(opened) == follows
+    assert bool(view.selected_text()) != follows
 
 
 def test_links_inside_the_document_change_the_page(
