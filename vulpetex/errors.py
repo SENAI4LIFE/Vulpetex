@@ -32,6 +32,10 @@ class BuildError(VulpetexError):
     """A compilation cannot start: missing program, missing or unsupported root file."""
 
 
+class InstallError(VulpetexError):
+    """A TeX distribution cannot be downloaded or installed."""
+
+
 class SyncTexError(VulpetexError):
     """The SyncTeX data of a PDF is missing or malformed."""
 

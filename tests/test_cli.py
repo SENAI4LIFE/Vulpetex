@@ -87,6 +87,28 @@ def test_a_path_that_does_not_exist_reaches_the_window(
     assert opened == [tmp_path / "gone"]
 
 
+def test_tex_is_installed_only_when_there_is_none(
+    document: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    installed = []
+
+    class Installer:
+        def __init__(self, **_listeners: object) -> None:
+            pass
+
+        def install(self) -> None:
+            installed.append(True)
+
+    monkeypatch.setattr(cli, "Installer", Installer)
+    assert cli.main(["--install-tex"]) == 0
+    assert not installed
+    assert capsys.readouterr().out.strip() == "TeX"
+    monkeypatch.setattr(cli, "detect", lambda _folder: Toolchain("New" if installed else ""))
+    assert cli.main(["--install-tex"]) == 0
+    assert installed
+    assert capsys.readouterr().out.strip() == "New"
+
+
 def test_the_version_needs_no_display() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "vulpetex", "--version"], capture_output=True, text=True, check=True

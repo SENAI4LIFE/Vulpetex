@@ -113,6 +113,7 @@ TEXTS = {
     "Close brackets and $ automatically": "Fechar parênteses, chaves e $ automaticamente",
     "Close file": "Fechar arquivo",
     "Close project": "Fechar projeto",
+    "code {code}": "código {code}",
     "Colored boxes": "Caixas coloridas",
     "Colors": "Cores",
     "Colors in tables": "Cores em tabelas",
@@ -183,6 +184,7 @@ TEXTS = {
     "Do not save": "Não salvar",
     "Doctoral thesis": "Tese de doutorado",
     "&Document": "&Documento",
+    "Downloading {name}…": "Baixando {name}…",
     "Drawings": "Desenhos",
     "Duplicate line": "Duplicar linha",
     "&Edit": "&Editar",
@@ -285,6 +287,7 @@ TEXTS = {
     "Insert in the document": "Inserir no documento",
     "Insert table": "Inserir tabela",
     "Install the LaTeX packages that are missing": "Instalar os pacotes LaTeX que faltarem",
+    "Installing {name}…": "Instalando {name}…",
     "Institution": "Instituição",
     "Introduction": "Introdução",
     "introduction": "introdução",
@@ -362,6 +365,7 @@ TEXTS = {
     "Name:": "Nome:",
     "“{name}” already exists.": "“{name}” já existe.",
     "“{name}” could not be moved to the trash.": "Não foi possível mover “{name}” para a lixeira.",
+    "{name} failed: {reason}": "{name} falhou: {reason}",
     "Name of the new folder:": "Nome da nova pasta:",
     "Name of the recipient": "Nome do destinatário",
     "Name of the template:": "Nome do modelo:",
@@ -454,6 +458,7 @@ TEXTS = {
     "Preface": "Prefácio",
     "Preface, chapters, references and an index.":
         "Prefácio, capítulos, referências e índice remissivo.",
+    "Preparing {name}…": "Preparando {name}…",
     "Present the subject and say why it matters.": "Apresente o tema e diga por que ele importa.",
     "Presentation": "Apresentação",
     "Previous problem": "Problema anterior",
@@ -615,11 +620,18 @@ TEXTS = {
         "A fonte atual não tem este caractere. Escolha outra fonte ou outro símbolo.",
     "The document has no references yet. Add the first one with +.":
         "O documento ainda não tem referências. Adicione a primeira com +.",
+    "The downloaded file is not the expected one, so it was not used.":
+        "O arquivo baixado não é o esperado, por isso não foi usado.",
     "The file is damaged: invalid text encoding.":
         "O arquivo está danificado: codificação de texto inválida.",
     "The file is too large to edit: {name}": "O arquivo é grande demais para ser editado: {name}",
     "The first row is the header": "A primeira linha é o cabeçalho",
     "The folder does not exist: {path}": "A pasta não existe: {path}",
+    "The folder {path} already exists. Rename it and try again.":
+        "A pasta {path} já existe. Mude o nome dela e tente de novo.",
+    "The installation ended without a program that compiles.":
+        "A instalação terminou sem um programa que compile.",
+    "The installation failed: {reason}": "A instalação falhou: {reason}",
     "The key “{key}” is used by more than one entry.":
         "A chave “{key}” é usada por mais de uma entrada.",
     "The key needs letters or digits and cannot have spaces, commas or braces.":
@@ -634,6 +646,8 @@ TEXTS = {
         "Não foi possível instalar os pacotes que faltam: {reason}",
     "The name cannot have spaces, commas, braces or any of % # ~ \\":
         "O nome não pode ter espaços, vírgulas, chaves nem % # ~ \\",
+    "The newest TinyTeX has no file for this computer.":
+        "O TinyTeX mais novo não tem arquivo para este computador.",
     "The output file cannot be written. If the PDF is open in another program, close it there and compile again.":
         "Não é possível gravar o arquivo de saída. Se o PDF estiver aberto em outro programa, feche-o lá e compile de novo.",
     "The output folder must be inside the project: {folder}":
@@ -656,6 +670,8 @@ TEXTS = {
     "There are no auxiliary files.": "Não há arquivos auxiliares.",
     "There is no link between this PDF and the source. Compile the document.":
         "Não há ligação entre este PDF e o código. Compile o documento.",
+    "There is not enough free space: {size} MB are needed.":
+        "Não há espaço livre suficiente: são necessários {size} MB.",
     "There is text before \\begin{document}, or a command in the preamble is broken.":
         "Há texto antes de \\begin{document} ou um comando do preâmbulo está com erro.",
     "Thesis or final paper in the Brazilian standard, with the abntex2 class.":
@@ -684,6 +700,8 @@ TEXTS = {
     "Times fonts": "Fontes Times",
     "Times fonts for mathematics": "Fontes Times para a matemática",
     "Times fonts for text": "Fontes Times para o texto",
+    "TinyTeX needs Perl. Install Perl with the program manager of the system.":
+        "O TinyTeX precisa do Perl. Instale o Perl com o gerenciador de programas do sistema.",
     "Title": "Título",
     "today": "hoje",
     "Toolbar": "Barra de ferramentas",
@@ -713,6 +731,8 @@ TEXTS = {
     "used once": "usado uma vez",
     "&View": "E&xibir",
     "Volume": "Volume",
+    "Vulpetex cannot install TeX on this kind of computer.":
+        "O Vulpetex não consegue instalar o TeX neste tipo de computador.",
     "Warnings": "Avisos",
     "Web addresses": "Endereços da web",
     "Web page or other": "Página da web ou outro",
