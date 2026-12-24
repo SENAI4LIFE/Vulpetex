@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .latex import LineMap, group_at, mask, optional_at, to_plain
+from .latex import LineMap, group_at, mask, optional_at, skip_spaces, to_plain
 
 
 def _names(text: str) -> frozenset[str]:
@@ -138,11 +138,22 @@ class FileStructure:
 
 
 class _Scanner:
+    """Reads one file.
+
+    An argument that never closes is searched to the end of the text. A damaged or hostile file
+    with thousands of them would take minutes, so after ``MAX_UNCLOSED`` only the next
+    ``SHORT_REACH`` characters count.
+    """
+
+    MAX_UNCLOSED = 50
+    SHORT_REACH = 1000
+
     def __init__(self, text: str) -> None:
         self.text = text
         self.masked = mask(text)
         self.lines = LineMap(text)
         self.found = FileStructure()
+        self._unclosed = 0
 
     def scan(self) -> FileStructure:
         for match in _COMMAND.finditer(self.masked):
@@ -182,15 +193,30 @@ class _Scanner:
         for mention in self._mentions(match[1], position, single=True):
             self.found.document_class = mention.name
 
+    def _group(self, position: int) -> tuple[int, int] | None:
+        return self._argument(group_at, "{", position)
+
+    def _optional(self, position: int) -> tuple[int, int] | None:
+        return self._argument(optional_at, "[", position)
+
+    def _argument(
+        self, find: Callable[..., tuple[int, int] | None], opener: str, position: int
+    ) -> tuple[int, int] | None:
+        longest = None if self._unclosed < self.MAX_UNCLOSED else self.SHORT_REACH
+        span = find(self.masked, position, longest)
+        if span is None and self.masked.startswith(opener, skip_spaces(self.masked, position)):
+            self._unclosed += 1
+        return span
+
     def _after_optional(self, position: int) -> int:
         """Skip any ``[...]`` arguments that come before the braces."""
-        while span := optional_at(self.masked, position):
+        while span := self._optional(position):
             position = span[1] + 1
         return position
 
     def _mentions(self, command: str, position: int, *, single: bool = False) -> list[Mention]:
         """Return the names in the next argument; ``single`` keeps commas as part of the name."""
-        span = group_at(self.masked, position)
+        span = self._group(position)
         if span is None:
             return []
         content = self.masked[span[0] : span[1]]
@@ -212,7 +238,7 @@ class _Scanner:
     def _heading(self, match: re.Match[str]) -> None:
         """Record a heading; a title with ``#`` belongs to a macro definition, not to the text."""
         name = match[1]
-        span = group_at(self.masked, self._after_optional(match.end()))
+        span = self._group(self._after_optional(match.end()))
         if span is None or "#" in self.masked[span[0] : span[1]]:
             return
         title = to_plain(self.masked[span[0] : span[1]])
@@ -222,14 +248,14 @@ class _Scanner:
     def _reference(self, match: re.Match[str]) -> None:
         name, end = match[1], match.end()
         if name == "hyperref":
-            span = optional_at(self.masked, end)
+            span = self._optional(end)
             if span and "=" not in self.masked[span[0] : span[1]]:
                 target = self.masked[span[0] : span[1]]
                 self.found.references.append(self._mention(name, target, span[0]))
             return
         position = self._after_optional(end)
         self.found.references.extend(self._mentions(name, position))
-        if name in ("crefrange", "Crefrange") and (first := group_at(self.masked, position)):
+        if name in ("crefrange", "Crefrange") and (first := self._group(position)):
             self.found.references.extend(self._mentions(name, first[1] + 1))
 
     def _citation(self, match: re.Match[str]) -> None:
@@ -237,7 +263,7 @@ class _Scanner:
         name = match[1]
         repeats = name.lower() == "cites" or name.startswith("apud")
         position = self._after_optional(match.end())
-        while span := group_at(self.masked, position):
+        while span := self._group(position):
             keys = self._mentions(name, position)
             self.found.citations.extend(key for key in keys if key.name != "*")
             position = span[1] + 1
@@ -246,8 +272,8 @@ class _Scanner:
             position = self._after_optional(position)
 
     def _import(self, match: re.Match[str]) -> None:
-        folder = group_at(self.masked, match.end())
-        file = group_at(self.masked, folder[1] + 1) if folder else None
+        folder = self._group(match.end())
+        file = self._group(folder[1] + 1) if folder else None
         if folder and file:
             directory = self.masked[folder[0] : folder[1]].strip().rstrip("/")
             path = f"{directory}/{self.masked[file[0] : file[1]].strip()}"
@@ -257,14 +283,14 @@ class _Scanner:
     def _listing(self, match: re.Match[str]) -> None:
         name = match[1]
         position = self._after_optional(match.end())
-        if name == "inputminted" and (language := group_at(self.masked, position)):
+        if name == "inputminted" and (language := self._group(position)):
             position = language[1] + 1
         self.found.listings.extend(self._mentions(name, position, single=True))
 
     def _graphics_path(self, match: re.Match[str]) -> None:
-        span = group_at(self.masked, match.end())
+        span = self._group(match.end())
         position = span[0] if span else 0
-        while span and position < span[1] and (inner := group_at(self.masked, position)):
+        while span and position < span[1] and (inner := self._group(position)):
             self.found.graphics_folders.append(self.masked[inner[0] : inner[1]].strip())
             position = inner[1] + 1
 
@@ -273,7 +299,7 @@ class _Scanner:
         masked = self.masked
         line = self.lines.line(end)
         if name in ("newenvironment", "renewenvironment", "newtheorem", "NewDocumentEnvironment"):
-            span = group_at(masked, end)
+            span = self._group(end)
             if span is None:
                 return
             count = 0 if name == "newtheorem" else self._argument_count(name, span[1] + 1)
@@ -295,18 +321,18 @@ class _Scanner:
 
     def _argument_count(self, name: str, position: int) -> int:
         if name.startswith("NewDocument"):
-            span = group_at(self.masked, position)
+            span = self._group(position)
             specification = self.masked[span[0] : span[1]] if span else ""
             return len(re.findall(r"(?<![A-Za-z])m(?![A-Za-z])", re.sub(r"\{.*?\}", "", specification)))
-        span = optional_at(self.masked, position)
+        span = self._optional(position)
         digits = self.masked[span[0] : span[1]].strip() if span else ""
         if not digits.isdigit():
             return 0
-        has_default = span is not None and optional_at(self.masked, span[1] + 1) is not None
+        has_default = span is not None and self._optional(span[1] + 1) is not None
         return int(digits) - has_default
 
     def _todo(self, match: re.Match[str]) -> None:
-        span = group_at(self.masked, self._after_optional(match.end()))
+        span = self._group(self._after_optional(match.end()))
         if span:
             text = to_plain(self.masked[span[0] : span[1]])
             self.found.notes.append(Note(text, self.lines.line(match.start())))
@@ -352,7 +378,7 @@ class _Scanner:
             label = re.search(r"\\label\s*\{([^{}]*)\}", body)
             span = None
             if caption:
-                span = group_at(self.masked, self._after_optional(start + caption.end()))
+                span = self._group(self._after_optional(start + caption.end()))
             if span or label:
                 text = to_plain(self.masked[span[0] : span[1]]) if span else ""
                 self.found.floats.append(
@@ -361,11 +387,11 @@ class _Scanner:
 
     def _frame(self, line: int, start: int, end: int) -> None:
         position = self._after_optional(start)
-        span = group_at(self.masked, position)
+        span = self._group(position)
         between = self.masked[position : span[0] - 1] if span else ""
         if span is None or "\n" in between:
             title = _FRAME_TITLE.search(self.masked, start, end)
-            span = group_at(self.masked, self._after_optional(title.end())) if title else None
+            span = self._group(self._after_optional(title.end())) if title else None
         if span and span[1] <= end:
             text = to_plain(self.masked[span[0] : span[1]])
             self.found.headings.append(Heading(FRAME_LEVEL, text, line, "frame"))

@@ -186,16 +186,23 @@ def skip_spaces(masked: str, position: int) -> int:
     return position
 
 
-def group_at(masked: str, position: int) -> tuple[int, int] | None:
-    """Return the span of the text inside the ``{...}`` that starts at or after ``position``."""
+def group_at(
+    masked: str, position: int, longest: int | None = None
+) -> tuple[int, int] | None:
+    """Return the span of the text inside the ``{...}`` that starts at or after ``position``.
+
+    A group with more than ``longest`` characters counts as one that never closes.
+    """
     opening = skip_spaces(masked, position)
     if opening >= len(masked) or masked[opening] != "{":
         return None
-    closing = _closing_brace(masked, opening, len(masked))
+    closing = _closing_brace(masked, opening, _reach(masked, opening, longest))
     return None if closing is None else (opening + 1, closing)
 
 
-def optional_at(masked: str, position: int) -> tuple[int, int] | None:
+def optional_at(
+    masked: str, position: int, longest: int | None = None
+) -> tuple[int, int] | None:
     """Return the span of the text inside the ``[...]`` that starts at or after ``position``.
 
     Brackets inside braces do not count, as in ``[{[a]}]``.
@@ -204,8 +211,8 @@ def optional_at(masked: str, position: int) -> tuple[int, int] | None:
     if opening >= len(masked) or masked[opening] != "[":
         return None
     depth = 0
-    index = opening + 1
-    while index < len(masked):
+    index, limit = opening + 1, _reach(masked, opening, longest)
+    while index < limit:
         character = masked[index]
         if character == "\\":
             index += 2
@@ -220,6 +227,10 @@ def optional_at(masked: str, position: int) -> tuple[int, int] | None:
             return opening + 1, index
         index += 1
     return None
+
+
+def _reach(text: str, opening: int, longest: int | None) -> int:
+    return len(text) if longest is None else min(len(text), opening + longest)
 
 
 class LineMap:

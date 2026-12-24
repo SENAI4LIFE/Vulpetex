@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from vulpetex.errors import UsageError
 from vulpetex.folding import matching_boundary, open_environments, regions
 from vulpetex.search import Query, folded
+from vulpetex.structure import scan
 from vulpetex.tokens import Kind, prose, scan_bibtex_line, scan_line
 from vulpetex.wordcount import count_words
 
@@ -138,3 +141,11 @@ def test_replacing() -> None:
 
 def test_filters_ignore_capitals_and_accents() -> None:
     assert folded("Ação FÍSICA Straße") == "acao fisica strasse"
+
+
+def test_thousands_of_open_braces_do_not_stop_the_editor() -> None:
+    started = time.monotonic()
+    text = "\\section{" * 5000
+    scan_line(text)
+    assert scan(text + "\n\\section{Last}").headings[-1].title == "Last"
+    assert time.monotonic() - started < 5

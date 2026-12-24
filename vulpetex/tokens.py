@@ -97,12 +97,21 @@ def scan_line(line: str, state: int = NORMAL) -> tuple[list[Token], int]:
 
 
 class _Line:
+    """Reads one line.
+
+    A group that does not close here is searched to the end of the line, so a line with
+    thousands of them would take seconds; after ``MAX_UNCLOSED`` no other group is marked.
+    """
+
+    MAX_UNCLOSED = 50
+
     def __init__(self, line: str, state: int) -> None:
         self.line = line
         self.preamble = state & PREAMBLE
         self.mode = state & ~PREAMBLE
         self.tokens: list[Token] = []
         self.position = 0
+        self._unclosed = 0
 
     def scan(self) -> tuple[list[Token], int]:
         line = self.line
@@ -243,7 +252,7 @@ class _Line:
     def _groups(self) -> Iterator[tuple[int, int, str]]:
         """Yield the ``[...]`` and ``{...}`` that follow and close on this line."""
         line, start = self.line, self.position
-        while start < len(line) and line[start] in _CLOSING:
+        while start < len(line) and line[start] in _CLOSING and self._unclosed < self.MAX_UNCLOSED:
             opener, depth, position = line[start], 0, start
             while position < len(line):
                 character = line[position]
@@ -257,6 +266,7 @@ class _Line:
                         break
                 position += 1
             if position >= len(line):
+                self._unclosed += 1
                 return
             yield start, position + 1, opener
             start = position + 1
