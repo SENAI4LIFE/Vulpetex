@@ -35,8 +35,8 @@ hand does the same with the packaged program. Do it before a release, which `REA
 - `vulpetex/ui/`: everything that draws or listens to the user. `workspace.py` holds the state and
   its signals; the widgets listen to it and do not talk to each other about the document.
 - `vulpetex/assets/`: SVG master of the icon, interface icons, dictionaries and templates.
-- `assets/`: icons and screenshots generated for the desktop and the README. The videos of the
-  README are attachments uploaded to GitHub, which does not play a video of the repository.
+- `assets/`: icons generated for the desktop, and the pictures of the README, some of them moving.
+  They are WebP files, one for each theme, at twice the size that the page shows.
 - `scripts/`: icons, packaging and the check of the package.
 - `tests/`: one file per module or group of modules. `test_build.py` replaces the TeX programs
   with a stand-in; `test_tex.py` runs the real ones.

@@ -13,94 +13,115 @@ A desktop editor that writes, compiles and organizes LaTeX documents on Windows 
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
-  <img src="assets/screenshot-light.png" alt="The Vulpetex window: the structure of a document on the left, its source in the middle and the PDF on the right">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-hero-dark.webp">
+  <img src="assets/demo-hero-light.webp" alt="The Vulpetex window: an equation is written in the source on the left with the help of suggestions, F5 compiles the document, and the equation appears in the PDF on the right">
 </picture>
+</p>
 
 A LaTeX document is a folder of chapters, figures, references and auxiliary files, and the
 compiler reports mistakes in a long log. Vulpetex opens the folder as a project, runs the
 programs a document needs in the right order, and turns the log into a list of problems with
 their file, line and usual cause.
 
-- **Write**: completion of commands, labels, citation keys and file names; spelling in English
-  and Brazilian Portuguese that skips commands and formulas; dialogs for figures and tables,
-  which accept images and cells pasted from other programs; a palette of symbols.
-- **Compile**: pdfLaTeX, XeLaTeX or LuaLaTeX, repeated only while references change, with
-  BibTeX, Biber and makeindex when the document uses them. The PDF opens beside the source, and
-  each one leads to the matching place in the other.
-- **Install**: on a computer without TeX, the program offers to install it for your user only.
-  The LaTeX packages that a document uses and the computer lacks are installed while it compiles.
-- **Organize**: templates for articles, reports, books, ABNT academic works, presentations,
-  letters and exercise lists; pins and tags for projects; renaming a file, a label or a citation
-  key also changes the files that mention it; search and replace in the whole project; import
-  and export as ZIP.
-- **Check**: labels, citations and files that do not exist, repeated labels and environments
-  left open are marked while you type, before compiling.
+The interface is in English and Brazilian Portuguese, with a light and a dark theme. Vulpetex
+does not synchronize files and does not let several people edit at the same time. It uses the
+internet only to install TeX and LaTeX packages; your documents stay on the computer.
 
-The interface is in English and Brazilian Portuguese, with a light and a dark theme.
+[Download](https://github.com/SENAI4LIFE/Vulpetex/releases/latest) for Windows or Linux ·
+[Installation](#installation) · [Usage](#usage)
 
-Vulpetex does not synchronize files and does not let several people edit at the same time. It uses
-the internet only to install TeX and LaTeX packages; your documents stay on the computer.
+## Features
 
-A new article, from the template to the PDF, with an equation written with the suggestions:
+### Write
 
-https://github.com/user-attachments/assets/8df16d80-e777-4c00-8b84-82030f3c961a
+Commands, labels, citation keys and file names are suggested while you type. A citation shows its
+author, year and title; a symbol shows how it looks. Spelling in English and Brazilian Portuguese
+skips commands and formulas.
 
-[Usage](#usage) has four shorter videos.
-
-## Screenshots
-
-<table>
-<tr>
-<td width="50%" valign="top">
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-completion-dark.png">
-  <img src="assets/screenshot-completion-light.png" alt="The source of an article with a list below the cursor: three references, each with its key, authors, year and title">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-write-dark.webp">
+  <img src="assets/demo-write-light.webp" alt="While a sentence is written, lists below the cursor suggest a citation with its author, year and title, a label with its caption, and the command of a Greek letter">
 </picture>
-<br>Suggestions while typing; for a citation, they show the author, the year and the title
-</td>
-<td width="50%" valign="top">
+</p>
+
+### Compile
+
+`F5` runs pdfLaTeX, XeLaTeX or LuaLaTeX, repeated only while references change, with BibTeX, Biber
+and makeindex when the document uses them. A double click on the PDF goes to its source, and `F6`
+shows the place of the cursor in the PDF.
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-problems-dark.png">
-  <img src="assets/screenshot-problems-light.png" alt="The source above and two problems below, an unknown command and a label that does not exist, with an explanation of the first one">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-navigate-dark.webp">
+  <img src="assets/demo-navigate-light.webp" alt="A double click on a sentence of the PDF moves the source to the same sentence; F6 on an equation of the source marks it in the PDF">
 </picture>
-<br>Problems with their file, line and usual cause
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+</p>
+
+On a computer without TeX, the program offers to install it for your user only. The LaTeX packages
+that a document uses and the computer lacks are installed while it compiles.
+
+### Check
+
+Every error has its line and its usual cause, and `F8` goes from one to the next. Labels, citations
+and files that do not exist, repeated labels and environments left open are marked while you type,
+before compiling.
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-figure-dark.png">
-  <img src="assets/screenshot-figure-light.png" alt="The window that inserts a figure: a preview of the image, its width, the caption and the label">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-check-dark.webp">
+  <img src="assets/demo-check-light.webp" alt="A misspelled command is compiled; the list of problems shows its line and explains the cause, the command is corrected, and the next compilation has no errors">
 </picture>
-<br>Figures, with a preview of the image
-</td>
-<td width="50%" valign="top">
+</p>
+
+### Insert
+
+Cells copied from a spreadsheet become a LaTeX table, with the numbers aligned to the right. Images
+are pasted or dropped, and get a caption and a label. A palette inserts symbols with a click.
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-symbols-dark.png">
-  <img src="assets/screenshot-symbols-light.png" alt="A palette of Greek letters beside the source of an equation">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-table-dark.webp">
+  <img src="assets/demo-table-light.webp" alt="Four rows of a spreadsheet are pasted in a window, get a caption, become the source of a table and appear in the PDF">
 </picture>
-<br>A palette of symbols, inserted with a click
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+</p>
+
+### Organize
+
+A project starts from a template or from a folder that already has `.tex` files, and can be pinned
+and tagged. The templates are for articles, reports, books, ABNT academic works, presentations,
+letters and exercise lists.
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-install-tex-dark.png">
-  <img src="assets/screenshot-install-tex-light.png" alt="The offer to install TeX over the first screen, with the size of the download">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-start-dark.webp">
+  <img src="assets/screenshot-start-light.webp" alt="The first screen: eight templates and the list of projects, with the pinned ones first">
 </picture>
-<br>The offer to install TeX, on a computer without it
-</td>
-<td width="50%" valign="top">
+</p>
+
+Renaming a file, a label or a citation key also changes the files that mention it. Search and
+replace work in the whole project, which can be imported and exported as ZIP.
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-portuguese-dark.png">
-  <img src="assets/screenshot-portuguese-light.png" alt="The window in Brazilian Portuguese: the chapters of an academic work on the left and the introduction on the right">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-rename-dark.webp">
+  <img src="assets/demo-rename-light.webp" alt="The label of an equation is renamed, and the search in the project shows the new name in the four files that mention it">
 </picture>
-<br>The interface in Brazilian Portuguese, with the template for ABNT academic works
-</td>
-</tr>
-</table>
+</p>
+
+### In Portuguese
+
+The template for academic works follows the Brazilian standard (ABNT) with the abntex2 class: it has
+the cover, the title page, the abstracts and the table of contents, and a file for each chapter.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-portuguese-dark.webp">
+  <img src="assets/screenshot-portuguese-light.webp" alt="The window in Brazilian Portuguese: the source of the introduction of an academic work on the left, and its page with citations in the ABNT style on the right">
+</picture>
+</p>
 
 ## Requirements
 
@@ -186,49 +207,6 @@ vulpetex --install-tex   install TeX for the current user, unless the computer h
 On the first screen, create a document from a template or open a folder that already has `.tex`
 files. Nothing is converted: the files stay plain LaTeX and other editors keep working with
 them.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-**Find and fix problems**
-
-https://github.com/user-attachments/assets/d9e4c1d5-70f5-496b-abef-e05085a62898
-
-A label that does not exist is marked while typing. Compiling finds the unknown command, and `F8` goes from one problem to the next.
-
-</td>
-<td width="50%" valign="top">
-
-**Between the PDF and the source**
-
-https://github.com/user-attachments/assets/73a59c6a-b328-48cf-985a-67e58c256064
-
-A double click on the PDF opens its source, and `F6` shows the place of the cursor in the PDF.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-**A table from a spreadsheet**
-
-https://github.com/user-attachments/assets/78eeb0c0-5c72-47ce-acc6-a457227e0d40
-
-The copied cells become a LaTeX table, with the numbers aligned, a caption and a label.
-
-</td>
-<td width="50%" valign="top">
-
-**Rename a label in every file**
-
-https://github.com/user-attachments/assets/5ed839d2-34ea-45c0-8c52-938af8a18bd3
-
-The new name goes to the five places, in four files, that mention the label.
-
-</td>
-</tr>
-</table>
 
 | Action                                       | Keys                                  |
 | -------------------------------------------- | ------------------------------------- |
