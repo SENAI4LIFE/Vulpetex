@@ -204,18 +204,30 @@ class CodeEditor(QPlainTextEdit):
     def replace_all_text(self, text: str) -> None:
         """Change the text to ``text`` in one step that can be undone, keeping the cursor.
 
-        Only the part that differs is replaced, so marks outside it stay in place.
+        Only the part that differs is replaced, so marks outside it stay in place. Qt moves a
+        cursor inside that part to its end; the cursor goes back to its line, without a selection.
         """
         old = self.source()
         if old == text:
             return
-        limit = min(len(old), len(text))
-        start = next((n for n in range(limit) if old[n] != text[n]), limit)
-        end = next(
-            (n for n in range(limit - start) if old[len(old) - 1 - n] != text[len(text) - 1 - n]),
-            limit - start,
-        )
-        self.replace(start, len(old) - end, text[start : len(text) - end])
+        start, end = _equal_ends(old, text)
+        stop = len(old) - end
+        cursor = self.textCursor()
+        first, last = units(old[:start]), units(old[:stop])
+        is_inside = any(first <= at < last for at in (cursor.anchor(), cursor.position()))
+        line, column = self.position()
+        before, view = cursor.block().text(), self.verticalScrollBar().value()
+        self.replace(start, stop, text[start : len(text) - end])
+        if not is_inside:
+            return
+        block = self.document().findBlockByNumber(min(line, self.blockCount()) - 1)
+        after = block.text()
+        same, rest = _equal_ends(before, after)
+        if column - 1 > same:
+            column = max(column + len(after) - len(before), len(after) - rest + 1)
+        cursor.setPosition(block.position() + units(after[: column - 1]))
+        self.setTextCursor(cursor)
+        self.verticalScrollBar().setValue(view)
 
     def replace(self, start: int, end: int, text: str) -> None:
         """Replace the characters between two offsets."""
@@ -1082,6 +1094,14 @@ def _blocks(first: QTextBlock, last: QTextBlock) -> list[QTextBlock]:
     while blocks[-1] != last and blocks[-1].next().isValid():
         blocks.append(blocks[-1].next())
     return blocks
+
+
+def _equal_ends(old: str, new: str) -> tuple[int, int]:
+    """Return how many characters are equal at the start and, after them, at the end."""
+    limit = min(len(old), len(new))
+    start = next((n for n in range(limit) if old[n] != new[n]), limit)
+    limit -= start
+    return start, next((n for n in range(limit) if old[-1 - n] != new[-1 - n]), limit)
 
 
 def _edit(block: QTextBlock, start: int, end: int, text: str) -> None:

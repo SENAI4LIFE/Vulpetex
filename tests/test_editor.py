@@ -231,6 +231,45 @@ def test_replacing_the_text_is_one_step_to_undo(make: Make) -> None:
     assert editor.source() == "one two three"
 
 
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("|one\ntwo\none\n", "|three\ntwo\nthree\n"),
+        ("one\nt|wo\none\n", "three\nt|wo\nthree\n"),
+        ("one 😀 one, t|wo\none\n", "three 😀 three, t|wo\nthree\n"),
+        ("one\ntwo\none|\ntwo\n", "three\ntwo\nthree|\ntwo\n"),
+        ("one\ntwo\none\nt|wo\n", "three\ntwo\nthree\nt|wo\n"),
+    ],
+)
+def test_replacing_the_text_keeps_the_cursor(make: Make, before: str, after: str) -> None:
+    editor = make("")
+    place(editor, before)
+    editor.replace_all_text(editor.source().replace("one", "three"))
+    assert shown(editor) == after
+
+
+def test_replacing_the_text_does_not_scroll_to_the_cursor(make: Make) -> None:
+    text = "one\n" * 200
+    editor = make(text)
+    editor.go_to(5)
+    editor.verticalScrollBar().setValue(100)
+    editor.replace_all_text(text.replace("one", "two"))
+    assert editor.position() == (5, 1)
+    assert editor.verticalScrollBar().value() == 100
+
+
+def test_a_selection_does_not_grow_over_the_text_that_is_replaced(make: Make) -> None:
+    text = "\\label{eq:old}\nA line.\n\\ref{eq:old}\n\nThe end.\n"
+    editor = make(text)
+    editor.select(text.index("eq:old"), text.index("}"))
+    editor.replace_all_text(text.replace("eq:old", "eq:new"))
+    assert editor.selection() == ""
+    assert editor.position() == (1, 14)
+    editor.select(text.index("The"), text.index("end"))
+    editor.replace_all_text(text)
+    assert editor.selection() == "The "
+
+
 FOLDING = "\\begin{document}\n\\section{A}\na\nb\n\n\\section{B}\nc\n\\end{document}\n"
 
 
