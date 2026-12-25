@@ -61,7 +61,6 @@ class _Dialog(QDialog):
         self.error.hide()
         self.buttons = QDialogButtonBox()
         self.accept_button = self.buttons.addButton(accept, QDialogButtonBox.ButtonRole.AcceptRole)
-        self.accept_button.setDefault(True)
         self.buttons.addButton(tr("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
@@ -71,6 +70,8 @@ class _Dialog(QDialog):
         layout.addLayout(self.body, 1)
         layout.addWidget(self.error)
         layout.addWidget(self.buttons)
+        # Only a button that is already in the dialog is its default again after another was used.
+        self.accept_button.setDefault(True)
 
     def check(self) -> str:
         """Return what prevents the dialog from being accepted, or an empty string."""

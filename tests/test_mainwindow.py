@@ -806,6 +806,23 @@ def test_the_first_reference_creates_the_database(
     assert set(window.workspace.document.entries) == {"lamport"}
 
 
+@pytest.mark.parametrize("pastes", [False, True])
+def test_enter_inserts_the_table_from_its_caption(window: MainWindow, pastes: bool) -> None:
+    dialog = dialogs.TableDialog(window)
+    dialog.show()
+    assert QTest.qWaitForWindowActive(dialog)
+    if pastes:
+        QApplication.clipboard().setText("Year\tTotal\n2025\t7")
+        paste = next(b for b in dialog.findChildren(QPushButton) if b.text() == "Paste cells")
+        QTest.mouseClick(paste, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(dialog.caption, Qt.MouseButton.LeftButton)
+    QTest.keyClicks(dialog.caption, "Totals")
+    QTest.keyClick(dialog.caption, Qt.Key.Key_Return)
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    assert "\\caption{Totals}" in dialog.source()
+    assert ("2025 & 7" in dialog.source()) == pastes
+
+
 def test_changing_the_key_of_a_reference_corrects_the_citations(
     window: MainWindow, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
