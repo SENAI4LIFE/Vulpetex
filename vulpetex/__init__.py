@@ -6,7 +6,7 @@ reused without a display. Everything that draws or listens to the user lives in 
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .errors import VulpetexError
 
